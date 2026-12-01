@@ -77,18 +77,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    const SizedBox(width: 48),
-                    const Spacer(),
                     TextButton(
                       onPressed: _goToLogin,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(52, 34),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
                       child: Text(
                         'Skip',
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.85),
+                          color: Colors.white.withValues(alpha: 0.88),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -96,15 +98,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ],
                 ),
               ),
-              const IpstLogo(scale: 1.0),
-              const SizedBox(height: 12),
-              Text(
-                AppStrings.onboardingPillars,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.white.withValues(alpha: 0.92),
-                  letterSpacing: 0.4,
+              const IpstLogo(scale: 0.94),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    AppStrings.onboardingPillars,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white.withValues(alpha: 0.92),
+                      letterSpacing: 0.4,
+                    ),
+                  ),
                 ),
               ),
               Expanded(
@@ -138,10 +146,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 }),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 22),
                 child: SizedBox(
                   width: double.infinity,
-                  height: 54,
+                  height: 52,
                   child: ElevatedButton(
                     onPressed: _onPrimaryAction,
                     style: ElevatedButton.styleFrom(
@@ -160,7 +168,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               ? 'Get Started'
                               : 'Next',
                           style: const TextStyle(
-                            fontSize: 17,
+                            fontSize: 16.5,
                             fontWeight: FontWeight.w700,
                             color: AppColors.primaryDeep,
                           ),
@@ -207,11 +215,14 @@ class _OnboardingSlide extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxHeight < 420;
+        final compact = constraints.maxHeight < 360;
+        final illustrationSize = compact ? 104.0 : 146.0;
         return SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 10),
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight - 24),
+            constraints: BoxConstraints(
+              minHeight: (constraints.maxHeight - 20).clamp(0.0, 1000.0),
+            ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -219,27 +230,27 @@ class _OnboardingSlide extends StatelessWidget {
                 Center(
                   child: _SlideIllustration(
                     type: data.illustrationType,
-                    size: compact ? 120 : 156,
+                    size: illustrationSize,
                   ),
                 ),
-                SizedBox(height: compact ? 18 : 28),
+                SizedBox(height: compact ? 14 : 22),
                 Text(
                   data.title,
                   style: TextStyle(
-                    fontSize: compact ? 24 : 28,
+                    fontSize: compact ? 22 : 27,
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
                     height: 1.18,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Text(
                   data.subtitle,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: compact ? 13.5 : 15,
                     fontWeight: FontWeight.w400,
                     color: Colors.white.withValues(alpha: 0.88),
-                    height: 1.45,
+                    height: 1.4,
                   ),
                 ),
               ],
@@ -269,7 +280,6 @@ class _SlideIllustration extends StatelessWidget {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            // Soft outer halo
             Container(
               width: size * 0.92,
               height: size * 0.92,
@@ -278,7 +288,6 @@ class _SlideIllustration extends StatelessWidget {
                 color: Colors.white.withValues(alpha: 0.08),
               ),
             ),
-            // Bottom orange book
             Positioned(
               bottom: size * 0.1,
               child: Container(
@@ -302,7 +311,6 @@ class _SlideIllustration extends StatelessWidget {
                 ),
               ),
             ),
-            // Middle blue book
             Positioned(
               bottom: size * 0.25,
               child: Container(
@@ -326,7 +334,6 @@ class _SlideIllustration extends StatelessWidget {
                 ),
               ),
             ),
-            // Graduation cap on top
             Positioned(
               top: size * 0.06,
               child: Icon(
@@ -341,7 +348,6 @@ class _SlideIllustration extends StatelessWidget {
                 ],
               ),
             ),
-            // Gold tassel accent
             Positioned(
               top: size * 0.24,
               right: size * 0.22,

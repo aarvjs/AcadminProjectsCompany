@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'core/theme/app_theme.dart';
-import 'features/onboarding/screens/onboarding_screen.dart';
+import 'features/onboarding/screens/splash_screen.dart';
 
 void main() {
   runApp(const AcademyRewardsApp());
@@ -15,7 +15,7 @@ class AcademyRewardsApp extends StatelessWidget {
       title: 'IPST Academy Rewards',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      home: const OnboardingScreen(),
+      home: const SplashScreen(),
     );
   }
 }

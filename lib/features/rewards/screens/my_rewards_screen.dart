@@ -45,7 +45,7 @@ class _MyRewardsScreenState extends State<MyRewardsScreen> {
         ),
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(18, 2, 18, 22),
+            padding: const EdgeInsets.fromLTRB(18, 2, 18, 96),
             child: Column(
               children: [
                 // Available Points Hero Card matching reference design
@@ -69,19 +69,19 @@ class _MyRewardsScreenState extends State<MyRewardsScreen> {
                   child: Row(
                     children: [
                       Container(
-                        width: 78,
-                        height: 78,
+                        width: 66,
+                        height: 66,
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           Icons.emoji_events_rounded,
-                          size: 50,
+                          size: 42,
                           color: AppColors.gold,
                         ),
                       ),
-                      const SizedBox(width: 20),
+                      const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,7 +89,7 @@ class _MyRewardsScreenState extends State<MyRewardsScreen> {
                             const Text(
                               'Available Points',
                               style: TextStyle(
-                                fontSize: 15,
+                                fontSize: 14.5,
                                 fontWeight: FontWeight.w500,
                                 color: Colors.white,
                               ),
@@ -98,7 +98,7 @@ class _MyRewardsScreenState extends State<MyRewardsScreen> {
                             Text(
                               '${student.availablePoints}',
                               style: const TextStyle(
-                                fontSize: 40,
+                                fontSize: 38,
                                 fontWeight: FontWeight.w800,
                                 color: Colors.white,
                                 height: 1.08,
@@ -116,7 +116,7 @@ class _MyRewardsScreenState extends State<MyRewardsScreen> {
                               borderRadius: BorderRadius.circular(24),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 18,
+                                  horizontal: 14,
                                   vertical: 8,
                                 ),
                                 decoration: BoxDecoration(
@@ -126,15 +126,19 @@ class _MyRewardsScreenState extends State<MyRewardsScreen> {
                                 child: const Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text(
-                                      'Redeem Now',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.textPrimary,
+                                    Flexible(
+                                      child: Text(
+                                        'Redeem Now',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.textPrimary,
+                                        ),
                                       ),
                                     ),
-                                    SizedBox(width: 6),
+                                    SizedBox(width: 5),
                                     Icon(
                                       Icons.arrow_forward_rounded,
                                       size: 16,

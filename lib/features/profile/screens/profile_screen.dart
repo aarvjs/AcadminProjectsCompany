@@ -58,7 +58,7 @@ class ProfileScreen extends StatelessWidget {
         ),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 2, 18, 24),
+            padding: const EdgeInsets.fromLTRB(18, 2, 18, 96),
             children: [
               // Student Identity Card
               Container(

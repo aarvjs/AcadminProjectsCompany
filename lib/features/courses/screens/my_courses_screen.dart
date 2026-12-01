@@ -19,21 +19,45 @@ class MyCoursesScreen extends StatefulWidget {
 }
 
 class _MyCoursesScreenState extends State<MyCoursesScreen> {
+  final TextEditingController _searchController = TextEditingController();
   _CourseFilter _filter = _CourseFilter.all;
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   List<CourseItem> get _filteredCourses {
-    switch (_filter) {
-      case _CourseFilter.all:
-        return AppData.courses;
-      case _CourseFilter.inProgress:
-        return AppData.courses
-            .where((c) => c.status == CourseStatus.inProgress)
-            .toList();
-      case _CourseFilter.completed:
-        return AppData.courses
-            .where((c) => c.status == CourseStatus.completed)
-            .toList();
-    }
+    final byStatus = switch (_filter) {
+      _CourseFilter.all => AppData.courses,
+      _CourseFilter.inProgress =>
+        AppData.courses.where((c) => c.status == CourseStatus.inProgress),
+      _CourseFilter.completed =>
+        AppData.courses.where((c) => c.status == CourseStatus.completed),
+    };
+
+    final query = _searchQuery.trim().toLowerCase();
+    if (query.isEmpty) return byStatus.toList();
+
+    return byStatus
+        .where(
+          (c) =>
+              c.title.toLowerCase().contains(query) ||
+              c.shortTitle.toLowerCase().contains(query) ||
+              c.category.toLowerCase().contains(query) ||
+              c.duration.toLowerCase().contains(query),
+        )
+        .toList();
+  }
+
+  void _resetFilters() {
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _filter = _CourseFilter.all;
+    });
   }
 
   @override
@@ -46,8 +70,64 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
           title: 'My Courses',
           onBack: widget.onBack ?? () => Navigator.of(context).maybePop(),
         ),
+        // Search Bar
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 2, 18, 14),
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+          child: TextField(
+            controller: _searchController,
+            onChanged: (value) => setState(() => _searchQuery = value),
+            textInputAction: TextInputAction.search,
+            style: const TextStyle(
+              fontSize: 14.5,
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w500,
+            ),
+            decoration: InputDecoration(
+              hintText: 'Search courses (CCNA, AWS, Linux+...)',
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: AppColors.primary,
+                size: 22,
+              ),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: AppColors.textMuted,
+                        size: 20,
+                      ),
+                      tooltip: 'Clear search',
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                    )
+                  : null,
+              filled: true,
+              fillColor: AppColors.surface,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(28),
+                borderSide: const BorderSide(color: AppColors.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(28),
+                borderSide:
+                    const BorderSide(color: AppColors.border, width: 1.1),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(28),
+                borderSide:
+                    const BorderSide(color: AppColors.primary, width: 1.5),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
           child: Row(
             children: [
               _FilterChipButton(
@@ -72,15 +152,21 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
         ),
         Expanded(
           child: courses.isEmpty
-              ? EmptyStateView(
-                  icon: Icons.school_outlined,
-                  title: 'No courses in this category',
-                  subtitle: 'Switch filters to view your active or completed courses.',
-                  actionLabel: 'Show All Courses',
-                  onAction: () => setState(() => _filter = _CourseFilter.all),
+              ? SingleChildScrollView(
+                  padding: const EdgeInsets.only(bottom: 96),
+                  child: EmptyStateView(
+                    icon: Icons.search_off_rounded,
+                    title: _searchQuery.isNotEmpty
+                        ? 'No courses match "$_searchQuery"'
+                        : 'No courses in this category',
+                    subtitle:
+                        'Try another keyword or clear filters to see all available courses.',
+                    actionLabel: 'Reset Filters',
+                    onAction: _resetFilters,
+                  ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 96),
                   itemCount: courses.length,
                   itemBuilder: (context, index) {
                     final course = courses[index];

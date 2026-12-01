@@ -6,6 +6,7 @@ import '../../../shared/widgets/ipst_logo.dart';
 import '../../referrals/screens/refer_earn_screen.dart';
 import '../../rewards/screens/program_rules_screen.dart';
 import '../../rewards/screens/redeem_points_screen.dart';
+import '../widgets/academy_showcase_carousel.dart';
 import '../widgets/quick_action_tile.dart';
 import '../widgets/referral_promo_carousel.dart';
 import 'assignments_screen.dart';
@@ -137,7 +138,14 @@ class HomeDashboardScreen extends StatelessWidget {
                       onPressed: onOpenDrawer,
                       tooltip: 'Menu',
                     ),
-                    const IpstLogo(compact: true),
+                    const Expanded(
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: IpstLogo(compact: true),
+                        ),
+                      ),
+                    ),
                     IconButton(
                       onPressed: () => _showNotificationsSheet(context),
                       tooltip: 'Notifications',
@@ -190,93 +198,135 @@ class HomeDashboardScreen extends StatelessWidget {
         ),
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(18, 2, 18, 22),
+            padding: const EdgeInsets.fromLTRB(18, 2, 18, 100),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Student Greeting Row
-                Row(
-                  children: [
-                    Container(
-                      width: 54,
-                      height: 54,
+                // Student Profile Header Card above promo slider
+                Material(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    onTap: () => onSwitchTab(3),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                       decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppColors.surfaceSoftBlue,
-                        border: Border.all(color: AppColors.border, width: 1.5),
-                      ),
-                      child: const Center(
-                        child: Text(
-                          'RS',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.border),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.primary.withValues(alpha: 0.04),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
                           ),
-                        ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Row(
                         children: [
-                          Text(
-                            'Hello, ${student.name}',
-                            style: const TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary,
+                          Container(
+                            width: 50,
+                            height: 50,
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppColors.primary.withValues(alpha: 0.35),
+                                width: 2,
+                              ),
+                            ),
+                            child: Container(
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: AppColors.primaryGradient,
+                              ),
+                              child: const Center(
+                                child: Text(
+                                  'RS',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Student ID: ${student.studentId}',
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.textSecondary,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Hello, ${student.name}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 17.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'Student ID: ${student.studentId}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          InkWell(
+                            onTap: () => onSwitchTab(2),
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.goldBadgeBg,
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: AppColors.amber.withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.stars_rounded,
+                                    size: 16,
+                                    color: AppColors.goldBadgeText,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${student.availablePoints} pts',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.goldBadgeText,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    InkWell(
-                      onTap: () => onSwitchTab(2),
-                      borderRadius: BorderRadius.circular(20),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.goldBadgeBg,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.stars_rounded,
-                              size: 16,
-                              color: AppColors.goldBadgeText,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${student.availablePoints} pts',
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.goldBadgeText,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 // Hero Referral Banner Carousel
                 ReferralPromoCarousel(
                   onReferNow: () {
@@ -301,7 +351,7 @@ class HomeDashboardScreen extends StatelessWidget {
                     );
                   },
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 // 3x2 Quick Actions Grid matching reference screenshot
                 GridView.count(
                   crossAxisCount: 3,
@@ -309,7 +359,7 @@ class HomeDashboardScreen extends StatelessWidget {
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
-                  childAspectRatio: 0.96,
+                  childAspectRatio: 0.85,
                   children: [
                     QuickActionTile(
                       label: 'My Courses',
@@ -378,6 +428,17 @@ class HomeDashboardScreen extends StatelessWidget {
                       },
                     ),
                   ],
+                ),
+                const SizedBox(height: 20),
+                AcademyShowcaseCarousel(
+                  onExploreCourses: () => onSwitchTab(1),
+                  onViewProgramGuide: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const ProgramRulesScreen(),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),

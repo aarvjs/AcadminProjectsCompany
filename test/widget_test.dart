@@ -1,30 +1,50 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:academy_rewards/core/theme/app_theme.dart';
+import 'package:academy_rewards/features/dashboard/screens/main_shell_screen.dart';
 import 'package:academy_rewards/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('Onboarding renders and navigates to Student Login',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const AcademyRewardsApp());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('IPST'), findsOneWidget);
+    expect(find.text('Academy'), findsOneWidget);
+    expect(find.text('Skip'), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Student Login'), findsOneWidget);
+    expect(find.text('Sign Up as New Student'), findsOneWidget);
+  });
+
+  testWidgets('MainShellScreen switches between Home, Courses, Rewards and Profile',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const MainShellScreen(),
+      ),
+    );
+
+    expect(find.text('Hello, Rahul Sharma'), findsOneWidget);
+    expect(find.text('Student ID: IPST25001'), findsOneWidget);
+
+    await tester.tap(find.text('Courses'));
+    await tester.pumpAndSettle();
+    expect(find.text('My Courses'), findsOneWidget);
+    expect(find.text('CCNA (Networking)'), findsOneWidget);
+
+    await tester.tap(find.text('Rewards'));
+    await tester.pumpAndSettle();
+    expect(find.text('My Rewards'), findsOneWidget);
+    expect(find.text('120'), findsOneWidget);
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('My Profile'), findsOneWidget);
   });
 }

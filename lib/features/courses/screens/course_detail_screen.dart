@@ -29,25 +29,64 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   bool _isError = false;
 
   Future<void> _buyWithPoints(AcademyCourse liveCourse) async {
+    final repo = StudentRepository.instance;
+    final available = repo.wallet.availablePoints;
+    final required = liveCourse.requiredPoints;
+
+    if (available < required) {
+      final needed = required - available;
+      final canPayCash = liveCourse.directPurchaseEnabled ||
+          liveCourse.hybridPurchaseEnabled;
+      final action = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Text('Insufficient Points'),
+          content: Text(
+            'You currently have $available points, and this course requires $required points ($needed more points needed).\n\nEarn $needed more points through referrals, attendance & tasks — or purchase this course directly${liveCourse.price > 0 ? ' for Rs ${liveCourse.price}' : ''}.',
+            style: AppTextStyles.bodyLarge,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('cancel'),
+              child: const Text('OK'),
+            ),
+            if (canPayCash && liveCourse.price > 0)
+              ElevatedButton(
+                onPressed: () => Navigator.of(ctx).pop('buy'),
+                child: Text('Purchase (Rs ${liveCourse.price})'),
+              ),
+          ],
+        ),
+      );
+      if (action == 'buy' && mounted) {
+        await _initiateRazorpayOrder(liveCourse);
+      }
+      return;
+    }
+
     setState(() {
       _submitting = true;
       _statusMessage = null;
       _isError = false;
     });
     try {
-      await StudentRepository.instance.purchaseCourseWithPoints(liveCourse.id);
+      final immediate = await repo.purchaseCourseWithPoints(liveCourse.id);
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _statusMessage =
-            'Course unlocked using ${liveCourse.requiredPoints} reward points.';
+        _statusMessage = immediate
+            ? 'Course unlocked using ${liveCourse.requiredPoints} reward points.'
+            : 'Points enrollment request submitted (${liveCourse.requiredPoints} points). Your course will unlock as soon as admin confirms.';
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _submitting = false;
         _isError = true;
-        _statusMessage = error.toString().replaceFirst('Exception: ', '');
+        _statusMessage =
+            'Unable to process enrollment right now. Please try again shortly.';
       });
     }
   }
@@ -125,10 +164,16 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       );
     } catch (error) {
       if (!mounted) return;
+      final raw = error.toString().toLowerCase();
       setState(() {
         _submitting = false;
         _isError = true;
-        _statusMessage = error.toString().replaceFirst('Exception: ', '');
+        _statusMessage = (raw.contains('not-found') ||
+                raw.contains('not_found') ||
+                raw.contains('unimplemented') ||
+                raw.contains('internal'))
+            ? 'Online payment gateway requires Firebase Cloud Functions deployment. Please contact IPS(T) Academy desk to complete your direct purchase.'
+            : error.toString().replaceFirst('Exception: ', '');
       });
     }
   }
@@ -217,10 +262,16 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       });
     } catch (error) {
       if (!mounted) return;
+      final raw = error.toString().toLowerCase();
       setState(() {
         _submitting = false;
         _isError = true;
-        _statusMessage = error.toString().replaceFirst('Exception: ', '');
+        _statusMessage = (raw.contains('not-found') ||
+                raw.contains('not_found') ||
+                raw.contains('unimplemented') ||
+                raw.contains('internal'))
+            ? 'Online payment gateway requires Firebase Cloud Functions deployment. Please contact IPS(T) Academy desk to complete your direct purchase.'
+            : error.toString().replaceFirst('Exception: ', '');
       });
     } finally {
       paymentCtrl.dispose();
@@ -237,11 +288,15 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
         repo.courses.where((c) => c.id == course.id).firstOrNull;
     final student = repo.student;
     final isEnrolled = useLive &&
-        student != null &&
-        (student.enrolledCourses.contains(course.id) ||
+        ((student?.enrolledCourses.contains(course.id) ?? false) ||
             repo.purchases.any((p) =>
                 p.courseId == course.id &&
                 p.enrollmentStatus.toLowerCase() == 'enrolled'));
+    final isPendingEnrollment = useLive &&
+        !isEnrolled &&
+        repo.purchases.any((p) =>
+            p.courseId == course.id &&
+            p.enrollmentStatus.toLowerCase() == 'pending');
     final isCompleted = course.status == CourseStatus.completed;
 
     return Scaffold(
@@ -541,6 +596,35 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.successDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else if (isPendingEnrollment)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.goldBadgeBg,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: AppColors.amber.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.hourglass_top_rounded,
+                              color: AppColors.goldBadgeText,
+                            ),
+                            SizedBox(width: 8),
+                            Text(
+                              'Enrollment Request Pending Approval',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.goldBadgeText,
                               ),
                             ),
                           ],

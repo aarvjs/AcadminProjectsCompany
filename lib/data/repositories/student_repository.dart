@@ -376,9 +376,27 @@ class StudentRepository extends ChangeNotifier {
     await _auth!.sendPasswordResetEmail(email);
   }
 
-  Future<void> purchaseCourseWithPoints(String courseId) async {
+  Future<bool> purchaseCourseWithPoints(String courseId) async {
     _ensureServices();
-    await _functions!.purchaseCourseWithPoints(courseId: courseId);
+    final course = courses.where((c) => c.id == courseId).firstOrNull;
+    try {
+      await _functions!.purchaseCourseWithPoints(courseId: courseId);
+      return true;
+    } on FirebaseFunctionsException catch (e) {
+      if (_shouldFallbackProvision(e.code) &&
+          course != null &&
+          firebaseUser != null) {
+        final profile = currentProfile;
+        await _firestore!.requestCoursePointsEnrollment(
+          uid: firebaseUser!.uid,
+          studentName: profile?.name ?? 'Student',
+          studentEmail: profile?.email ?? (firebaseUser!.email ?? ''),
+          course: course,
+        );
+        return false;
+      }
+      rethrow;
+    }
   }
 
   Future<Map<String, dynamic>> createRazorpayOrder({
@@ -405,15 +423,44 @@ class StudentRepository extends ChangeNotifier {
     );
   }
 
+  Future<void> refreshTasks() async {
+    if (!isFirebaseReady || !isSignedIn) return;
+    _ensureServices();
+    try {
+      tasks = await _firestore!.fetchActiveTasksOnce();
+      notifyListeners();
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+    }
+  }
+
   Future<void> submitTask({
     required String taskId,
     required String responseText,
   }) async {
     _ensureServices();
-    await _functions!.submitTaskResponse(
-      taskId: taskId,
-      responseText: responseText,
-    );
+    final task = tasks.where((t) => t.id == taskId).firstOrNull;
+    try {
+      await _functions!.submitTaskResponse(
+        taskId: taskId,
+        responseText: responseText,
+      );
+    } on FirebaseFunctionsException catch (e) {
+      if (_shouldFallbackProvision(e.code) &&
+          task != null &&
+          firebaseUser != null) {
+        final profile = currentProfile;
+        await _firestore!.submitPendingTaskResponse(
+          uid: firebaseUser!.uid,
+          studentName: profile?.name ?? 'Student',
+          task: task,
+          responseText: responseText,
+        );
+      } else {
+        rethrow;
+      }
+    }
   }
 
   Future<void> redeemPrize({

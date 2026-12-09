@@ -201,6 +201,14 @@ class FirestoreService {
         );
   }
 
+  Future<List<AcademyTask>> fetchActiveTasksOnce() async {
+    final snap = await _db
+        .collection('tasks')
+        .where('status', isEqualTo: 'Active')
+        .get();
+    return snap.docs.map((d) => AcademyTask.fromMap(d.id, d.data())).toList();
+  }
+
   Stream<List<TaskSubmission>> watchTaskSubmissions(String uid) {
     return _db
         .collection('taskSubmissions')
@@ -271,5 +279,56 @@ class FirestoreService {
       'phone': phone.trim(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+  }
+
+  /// Submits a 0-risk pending points-enrollment request when Cloud Functions
+  /// are not deployed yet. Admin approves & deducts points atomically.
+  Future<void> requestCoursePointsEnrollment({
+    required String uid,
+    required String studentName,
+    required String studentEmail,
+    required AcademyCourse course,
+  }) async {
+    final docId = '${uid}_${course.id}';
+    await _db.collection('coursePurchases').doc(docId).set({
+      'id': docId,
+      'studentId': uid,
+      'studentName': studentName,
+      'studentEmail': studentEmail,
+      'courseId': course.id,
+      'courseName': course.title,
+      'price': course.price,
+      'amountPaid': 0,
+      'pointsUsed': course.requiredPoints,
+      'paymentMethod': 'Points',
+      'paymentStatus': 'Pending',
+      'enrollmentStatus': 'Pending',
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
+  /// Submits a 0-point Pending task response directly to Firestore when
+  /// Cloud Functions are not deployed yet. Admin reviews & awards points.
+  Future<void> submitPendingTaskResponse({
+    required String uid,
+    required String studentName,
+    required AcademyTask task,
+    required String responseText,
+  }) async {
+    final docId = '${task.id}_$uid';
+    await _db.collection('taskSubmissions').doc(docId).set({
+      'id': docId,
+      'taskId': task.id,
+      'taskTitle': task.title,
+      'studentId': uid,
+      'studentName': studentName,
+      'responseText': responseText.trim(),
+      'status': 'Pending',
+      'feedback': '',
+      'pointsAwarded': 0,
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 }

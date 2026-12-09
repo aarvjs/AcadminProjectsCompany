@@ -8,9 +8,21 @@ import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/status_views.dart';
 
 /// Tasks & Assignments screen connected directly to Firestore `tasks` and
-/// `taskSubmissions` via Cloud Functions (`submitTaskResponse`).
-class AssignmentsScreen extends StatelessWidget {
+/// `taskSubmissions` via Cloud Functions (`submitTaskResponse`) with safe
+/// Spark-plan fallback.
+class AssignmentsScreen extends StatefulWidget {
   const AssignmentsScreen({super.key});
+
+  @override
+  State<AssignmentsScreen> createState() => _AssignmentsScreenState();
+}
+
+class _AssignmentsScreenState extends State<AssignmentsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    StudentRepository.instance.refreshTasks();
+  }
 
   void _openTaskSubmitSheet(
     BuildContext context,
@@ -132,14 +144,22 @@ class AssignmentsScreen extends StatelessWidget {
               children: [
                 const CurvedHeader(title: 'Tasks & Assignments'),
                 Expanded(
-                  child: tasks.isEmpty
-                      ? const EmptyStateView(
-                          icon: Icons.assignment_turned_in_rounded,
-                          title: 'No active tasks right now',
-                          subtitle:
-                              'Tasks assigned by IPS(T) Academy faculty will appear here.',
-                        )
-                      : ListView.builder(
+                  child: RefreshIndicator(
+                    onRefresh: () => repo.refreshTasks(),
+                    child: tasks.isEmpty
+                        ? ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            children: const [
+                              SizedBox(height: 60),
+                              EmptyStateView(
+                                icon: Icons.assignment_turned_in_rounded,
+                                title: 'No active tasks right now',
+                                subtitle:
+                                    'Tasks assigned by IPS(T) Academy faculty will appear here.',
+                              ),
+                            ],
+                          )
+                        : ListView.builder(
                           padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
                           itemCount: tasks.length,
                           itemBuilder: (context, index) {
@@ -250,6 +270,7 @@ class AssignmentsScreen extends StatelessWidget {
                             );
                           },
                         ),
+                  ),
                 ),
               ],
             );

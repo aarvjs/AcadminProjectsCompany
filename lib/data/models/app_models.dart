@@ -304,14 +304,18 @@ class AcademyTask {
   });
 
   factory AcademyTask.fromMap(String id, Map<String, dynamic> map) {
+    final ptsRaw = map['rewardPoints'];
+    final pts = ptsRaw is num
+        ? ptsRaw.toInt()
+        : (int.tryParse('${ptsRaw ?? 0}') ?? 0);
     return AcademyTask(
       id: id,
-      title: (map['title'] ?? '') as String,
-      description: (map['description'] ?? '') as String,
-      instructions: (map['instructions'] ?? '') as String,
-      deadline: (map['deadline'] ?? '') as String,
-      rewardPoints: (map['rewardPoints'] as num? ?? 0).toInt(),
-      status: (map['status'] ?? 'Active') as String,
+      title: (map['title'] ?? '').toString(),
+      description: (map['description'] ?? '').toString(),
+      instructions: (map['instructions'] ?? '').toString(),
+      deadline: (map['deadline'] ?? '').toString(),
+      rewardPoints: pts,
+      status: (map['status'] ?? 'Active').toString(),
     );
   }
 }
@@ -336,14 +340,18 @@ class TaskSubmission {
   });
 
   factory TaskSubmission.fromMap(String id, Map<String, dynamic> map) {
+    final ptsRaw = map['pointsAwarded'];
+    final pts = ptsRaw is num
+        ? ptsRaw.toInt()
+        : (int.tryParse('${ptsRaw ?? 0}') ?? 0);
     return TaskSubmission(
       id: id,
-      taskId: (map['taskId'] ?? '') as String,
-      taskTitle: (map['taskTitle'] ?? '') as String,
-      responseText: (map['responseText'] ?? '') as String,
-      status: (map['status'] ?? 'Pending') as String,
-      feedback: (map['feedback'] ?? '') as String,
-      pointsAwarded: (map['pointsAwarded'] as num? ?? 0).toInt(),
+      taskId: (map['taskId'] ?? '').toString(),
+      taskTitle: (map['taskTitle'] ?? '').toString(),
+      responseText: (map['responseText'] ?? '').toString(),
+      status: (map['status'] ?? 'Pending').toString(),
+      feedback: (map['feedback'] ?? '').toString(),
+      pointsAwarded: pts,
     );
   }
 }

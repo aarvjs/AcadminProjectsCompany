@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "933381052839",
+    "project_id": "academic-aa915",
+    "storage_bucket": "academic-aa915.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:933381052839:android:d23d8a238c64eb4b3b7e82",
+        "android_client_info": {
+          "package_name": "com.ipst.academy"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCo7M7Y4O3-3KFuI7BcpW55io1XZze4sTc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,12 +1,14 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_data.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/validators.dart';
+import '../../../data/repositories/student_repository.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/curved_header.dart';
 import '../../../shared/widgets/primary_button.dart';
-import '../../dashboard/screens/main_shell_screen.dart';
+import 'login_screen.dart';
 
 class StudentRegistrationScreen extends StatefulWidget {
   const StudentRegistrationScreen({super.key});
@@ -25,10 +27,10 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
   final _confirmPasswordController = TextEditingController();
 
   String _selectedProgram = AppData.registrationPrograms.last;
-  String _selectedCourse = AppData.registrationCourses.first;
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _acceptedTerms = false;
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -40,7 +42,7 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (!_acceptedTerms) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -51,36 +53,92 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
       return;
     }
 
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Icon(Icons.check_circle_rounded, color: AppColors.success, size: 28),
-            SizedBox(width: 10),
-            Expanded(child: Text('Registration Submitted')),
+    final repo = StudentRepository.instance;
+    if (!repo.isFirebaseReady) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Firebase is not initialized in this environment.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      await repo.registerStudent(
+        fullName: _nameController.text.trim(),
+        email: _emailController.text.trim(),
+        phone: _mobileController.text.trim(),
+        password: _passwordController.text,
+        program: _selectedProgram,
+      );
+      if (!mounted) return;
+      final registeredEmail = _emailController.text.trim();
+      final messenger = ScaffoldMessenger.of(context);
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Row(
+            children: [
+              Icon(Icons.mark_email_read_rounded,
+                  color: AppColors.success, size: 28),
+              SizedBox(width: 10),
+              Expanded(child: Text('Verify Your Email')),
+            ],
+          ),
+          content: Text(
+            'Welcome ${_nameController.text.trim()}! A verification link has been sent to $registeredEmail.\n\nPlease check your inbox, verify your email address, and then log in again to access your account.',
+            style: AppTextStyles.bodyLarge,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                try {
+                  await repo.resendVerificationEmail();
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Verification email sent again! Check your inbox.',
+                      ),
+                    ),
+                  );
+                } catch (_) {}
+              },
+              child: const Text('Resend Mail'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.of(dialogContext).pop();
+                await repo.signOut();
+                if (!mounted) return;
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  (route) => false,
+                );
+              },
+              child: const Text('Go to Login'),
+            ),
           ],
         ),
-        content: Text(
-          'Welcome ${_nameController.text.trim()}! Your student registration UI preview for $_selectedProgram is ready.',
-          style: AppTextStyles.bodyLarge,
-        ),
-        actions: [
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const MainShellScreen()),
-                (route) => false,
-              );
-            },
-            child: const Text('Go to Dashboard'),
-          ),
-        ],
-      ),
-    );
+      );
+    } on FirebaseAuthException catch (e) {
+      final msg = e.code == 'email-already-in-use'
+          ? 'An account with this email already exists.'
+          : (e.message ?? 'Registration failed.');
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(msg)));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Registration failed: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   @override
@@ -105,7 +163,7 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'Fill in your details to apply for admission at IPST Academy.',
+                        'Fill in your details to register at IPS(T) Academy.',
                         style: AppTextStyles.bodyMedium,
                       ),
                       const SizedBox(height: 18),
@@ -136,28 +194,53 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                         validator: Validators.email,
                       ),
                       const SizedBox(height: 14),
-                      _DropdownField(
-                        label: 'Select Program',
-                        value: _selectedProgram,
-                        items: AppData.registrationPrograms,
-                        icon: Icons.school_outlined,
-                        onChanged: (value) {
-                          if (value != null) {
-                            setState(() => _selectedProgram = value);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 14),
-                      _DropdownField(
-                        label: 'Preferred Track / Course',
-                        value: _selectedCourse,
-                        items: AppData.registrationCourses,
-                        icon: Icons.menu_book_outlined,
-                        onChanged: (value) {
-                          if (value != null) {
-                            setState(() => _selectedCourse = value);
-                          }
-                        },
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Padding(
+                            padding: EdgeInsets.only(left: 4, bottom: 6),
+                            child: Text(
+                              'Select Program',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          DropdownButtonFormField<String>(
+                            initialValue: _selectedProgram,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              prefixIcon: Icon(
+                                Icons.school_outlined,
+                                color: AppColors.textSecondary,
+                                size: 21,
+                              ),
+                            ),
+                            items: AppData.registrationPrograms
+                                .map(
+                                  (item) => DropdownMenuItem<String>(
+                                    value: item,
+                                    child: Text(
+                                      item,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 14.5,
+                                        color: AppColors.textPrimary,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (value) {
+                              if (value != null) {
+                                setState(() => _selectedProgram = value);
+                              }
+                            },
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 14),
                       AppTextField(
@@ -211,7 +294,7 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                         controlAffinity: ListTileControlAffinity.leading,
                         contentPadding: EdgeInsets.zero,
                         title: const Text(
-                          'I agree to IPST Academy admission & reward program guidelines.',
+                          'I agree to IPS(T) Academy admission & reward program guidelines.',
                           style: AppTextStyles.bodyMedium,
                         ),
                       ),
@@ -219,6 +302,7 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                       PrimaryButton(
                         label: 'Register Student',
                         icon: Icons.how_to_reg_rounded,
+                        isLoading: _isSubmitting,
                         onPressed: _submit,
                       ),
                     ],
@@ -229,66 +313,6 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _DropdownField extends StatelessWidget {
-  final String label;
-  final String value;
-  final List<String> items;
-  final IconData icon;
-  final ValueChanged<String?> onChanged;
-
-  const _DropdownField({
-    required this.label,
-    required this.value,
-    required this.items,
-    required this.icon,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 6),
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
-          ),
-        ),
-        DropdownButtonFormField<String>(
-          initialValue: value,
-          isExpanded: true,
-          decoration: InputDecoration(
-            prefixIcon: Icon(icon, color: AppColors.textSecondary, size: 21),
-          ),
-          items: items
-              .map(
-                (item) => DropdownMenuItem<String>(
-                  value: item,
-                  child: Text(
-                    item,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      color: AppColors.textPrimary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              )
-              .toList(),
-          onChanged: onChanged,
-        ),
-      ],
     );
   }
 }

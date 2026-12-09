@@ -1,15 +1,19 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_data.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/validators.dart';
+import '../../../data/repositories/student_repository.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/curved_header.dart';
 import '../../../shared/widgets/primary_button.dart';
-import '../../dashboard/screens/main_shell_screen.dart';
+import 'login_screen.dart';
 
 class ReferralRegistrationScreen extends StatefulWidget {
-  const ReferralRegistrationScreen({super.key});
+  final String? initialReferralCode;
+
+  const ReferralRegistrationScreen({super.key, this.initialReferralCode});
 
   @override
   State<ReferralRegistrationScreen> createState() =>
@@ -28,6 +32,17 @@ class _ReferralRegistrationScreenState
   String _selectedProgram = AppData.registrationPrograms.last;
   bool _obscurePassword = true;
   bool _isCodeApplied = false;
+  bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialReferralCode != null &&
+        widget.initialReferralCode!.isNotEmpty) {
+      _referralController.text = widget.initialReferralCode!;
+      _isCodeApplied = true;
+    }
+  }
 
   @override
   void dispose() {
@@ -37,6 +52,18 @@ class _ReferralRegistrationScreenState
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  String _extractReferralCode(String raw) {
+    final trimmed = raw.trim();
+    final uri = Uri.tryParse(trimmed);
+    if (uri != null && uri.hasQuery && uri.queryParameters['ref'] != null) {
+      return uri.queryParameters['ref']!.trim().toUpperCase();
+    }
+    if (trimmed.contains('/ref/')) {
+      return trimmed.split('/ref/').last.split('?').first.trim().toUpperCase();
+    }
+    return trimmed.toUpperCase();
   }
 
   void _applyReferralPreview() {
@@ -51,40 +78,97 @@ class _ReferralRegistrationScreenState
     setState(() => _isCodeApplied = true);
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Icon(Icons.card_giftcard_rounded,
-                color: AppColors.success, size: 28),
-            SizedBox(width: 10),
-            Expanded(child: Text('Referral Registration Ready')),
+    final repo = StudentRepository.instance;
+    if (!repo.isFirebaseReady) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Firebase is not initialized in this environment.'),
+        ),
+      );
+      return;
+    }
+
+    final code = _extractReferralCode(_referralController.text);
+    setState(() => _isSubmitting = true);
+    try {
+      await repo.registerStudent(
+        fullName: _nameController.text.trim(),
+        email: _emailController.text.trim(),
+        phone: _mobileController.text.trim(),
+        password: _passwordController.text,
+        program: _selectedProgram,
+        referralCode: code,
+      );
+      if (!mounted) return;
+      final registeredEmail = _emailController.text.trim();
+      final messenger = ScaffoldMessenger.of(context);
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Row(
+            children: [
+              Icon(Icons.card_giftcard_rounded,
+                  color: AppColors.success, size: 28),
+              SizedBox(width: 10),
+              Expanded(child: Text('Verify Your Email')),
+            ],
+          ),
+          content: Text(
+            'Your referral code "$code" has been linked. A verification email has been sent to $registeredEmail.\n\nPlease verify your email from your inbox, then log in again to unlock your dashboard and referral reward.',
+            style: AppTextStyles.bodyLarge,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                try {
+                  await repo.resendVerificationEmail();
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Verification email sent again! Check your inbox.',
+                      ),
+                    ),
+                  );
+                } catch (_) {}
+              },
+              child: const Text('Resend Mail'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.of(dialogContext).pop();
+                await repo.signOut();
+                if (!mounted) return;
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  (route) => false,
+                );
+              },
+              child: const Text('Go to Login'),
+            ),
           ],
         ),
-        content: Text(
-          'Your admission request with referral "${_referralController.text.trim()}" is recorded. You and your referrer earn 20 Reward Points upon admission confirmation.',
-          style: AppTextStyles.bodyLarge,
-        ),
-        actions: [
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const MainShellScreen()),
-                (route) => false,
-              );
-            },
-            child: const Text('Continue to App'),
-          ),
-        ],
-      ),
-    );
+      );
+    } on FirebaseAuthException catch (e) {
+      final msg = e.code == 'email-already-in-use'
+          ? 'An account with this email already exists.'
+          : (e.message ?? 'Registration failed.');
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(msg)));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Registration failed: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   @override
@@ -103,7 +187,6 @@ class _ReferralRegistrationScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Highlight card explaining referral admission reward
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(16),
@@ -145,7 +228,7 @@ class _ReferralRegistrationScreenState
                                   ),
                                   SizedBox(height: 2),
                                   Text(
-                                    'Valid on admission to 2 or 3 Year Program.',
+                                    'Credited after email verification & referral check.',
                                     style: AppTextStyles.bodyMedium,
                                   ),
                                 ],
@@ -212,18 +295,18 @@ class _ReferralRegistrationScreenState
                             color: AppColors.surfaceSoftGreen,
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Row(
+                          child: Row(
                             children: [
-                              Icon(
+                              const Icon(
                                 Icons.check_circle_rounded,
                                 size: 18,
                                 color: AppColors.success,
                               ),
-                              SizedBox(width: 8),
+                              const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  'Referral applied — 20 Reward Points eligible upon admission.',
-                                  style: TextStyle(
+                                  'Code "${_extractReferralCode(_referralController.text)}" ready for backend verification.',
+                                  style: const TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w600,
                                     color: AppColors.successDark,
@@ -341,6 +424,7 @@ class _ReferralRegistrationScreenState
                       PrimaryButton(
                         label: 'Complete Referral Sign Up',
                         icon: Icons.verified_user_outlined,
+                        isLoading: _isSubmitting,
                         onPressed: _submit,
                       ),
                     ],

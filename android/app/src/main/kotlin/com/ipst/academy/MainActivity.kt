@@ -1,4 +1,11 @@
-package com.example.academy_rewards
+
+
+
+
+
+
+
+package com.ipst.academy
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../../core/constants/app_data.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../data/repositories/student_repository.dart';
 import '../../../shared/widgets/curved_header.dart';
 import '../../../shared/widgets/primary_button.dart';
 
@@ -108,215 +109,303 @@ class ReferEarnScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const student = AppData.currentStudent;
+    final repo = StudentRepository.instance;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Column(
-          children: [
-            const CurvedHeader(title: 'Refer & Earn'),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
-                child: Column(
-                  children: [
-                    // Megaphone graphic matching reference screenshot
-                    SizedBox(
-                      height: 92,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Container(
-                            width: 80,
-                            height: 80,
-                            decoration: BoxDecoration(
-                              color: AppColors.goldBadgeBg,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Transform.rotate(
-                              angle: -0.22,
-                              child: const Icon(
-                                Icons.campaign_rounded,
-                                size: 52,
-                                color: AppColors.amber,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    RichText(
-                      textAlign: TextAlign.center,
-                      text: const TextSpan(
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                          height: 1.25,
-                        ),
-                        children: [
-                          TextSpan(text: 'Refer a Friend &\nGet '),
-                          TextSpan(
-                            text: '20 Reward Points',
-                            style: TextStyle(color: AppColors.orangeAccent),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 10),
-                      child: Text(
-                        'Share your unique referral link with friends. When they take admission, you will earn 20 points.',
-                        textAlign: TextAlign.center,
-                        style: AppTextStyles.bodyLarge,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    // Your Referral Link card
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: AppColors.border),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.04),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Your Referral Link',
-                            style: AppTextStyles.titleMedium,
-                          ),
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.background,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.link_rounded,
-                                  color: AppColors.textPrimary,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    student.referralLink,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w500,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  onPressed: () => _copyToClipboard(
-                                    context,
-                                    student.referralLink,
-                                    'Referral link',
-                                  ),
-                                  icon: const Icon(
-                                    Icons.copy_rounded,
-                                    color: AppColors.textPrimary,
-                                    size: 20,
-                                  ),
-                                  tooltip: 'Copy Link',
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          PrimaryButton(
-                            label: 'Share Link',
-                            icon: Icons.share_rounded,
-                            onPressed: () => _openShareSheet(
-                              context,
-                              student.referralLink,
-                              student.referralCode,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    // Referral Summary card
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: AppColors.border),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.04),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Referral Summary',
-                            style: AppTextStyles.titleMedium,
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
+        child: ListenableBuilder(
+          listenable: repo,
+          builder: (context, _) {
+            final useLive = repo.isFirebaseReady && repo.isSignedIn;
+            final liveStudent = useLive ? repo.currentProfile : null;
+            final referralCode = liveStudent != null
+                ? liveStudent.referralCode
+                : AppData.currentStudent.referralCode;
+            final referralLink = liveStudent != null &&
+                    liveStudent.referralLink.isNotEmpty
+                ? liveStudent.referralLink
+                : useLive
+                    ? 'https://ipst.ac.in/register?ref=$referralCode'
+                    : AppData.currentStudent.referralLink;
+            final totalReferrals = liveStudent != null
+                ? liveStudent.totalReferrals
+                : AppData.currentStudent.totalReferrals;
+            final successfulAdmissions = liveStudent != null
+                ? liveStudent.successfulAdmissions
+                : AppData.currentStudent.successfulAdmissions;
+            final referralPointsEarned = liveStudent != null
+                ? liveStudent.referralPointsEarned
+                : AppData.currentStudent.referralPointsEarned;
+
+            return Column(
+              children: [
+                const CurvedHeader(title: 'Refer & Earn'),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
+                    child: Column(
+                      children: [
+                        // Megaphone graphic matching reference screenshot
+                        SizedBox(
+                          height: 92,
+                          child: Stack(
+                            alignment: Alignment.center,
                             children: [
-                              Expanded(
-                                child: _SummaryStatBox(
-                                  label: 'Total Referrals',
-                                  value: '${student.totalReferrals}',
-                                  valueColor: AppColors.textPrimary,
+                              Container(
+                                width: 80,
+                                height: 80,
+                                decoration: BoxDecoration(
+                                  color: AppColors.goldBadgeBg,
+                                  shape: BoxShape.circle,
                                 ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _SummaryStatBox(
-                                  label: 'Successful\nAdmissions',
-                                  value: '${student.successfulAdmissions}',
-                                  valueColor: AppColors.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _SummaryStatBox(
-                                  label: 'Points Earned',
-                                  value: '${student.referralPointsEarned}',
-                                  valueColor: AppColors.success,
+                                child: Transform.rotate(
+                                  angle: -0.22,
+                                  child: const Icon(
+                                    Icons.campaign_rounded,
+                                    size: 52,
+                                    color: AppColors.amber,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
+                        ),
+                        const SizedBox(height: 10),
+                        RichText(
+                          textAlign: TextAlign.center,
+                          text: const TextSpan(
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                              height: 1.25,
+                            ),
+                            children: [
+                              TextSpan(text: 'Refer a Friend &\nGet '),
+                              TextSpan(
+                                text: '20 Reward Points',
+                                style: TextStyle(color: AppColors.orangeAccent),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 10),
+                          child: Text(
+                            'Share your unique referral link with friends. When they take admission, you will earn 20 points.',
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.bodyLarge,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        // Your Referral Link card
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: AppColors.border),
+                            boxShadow: [
+                              BoxShadow(
+                                color:
+                                    AppColors.primary.withValues(alpha: 0.04),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Your Referral Link',
+                                style: AppTextStyles.titleMedium,
+                              ),
+                              const SizedBox(height: 12),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.background,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.link_rounded,
+                                      color: AppColors.textPrimary,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        referralLink,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      onPressed: () => _copyToClipboard(
+                                        context,
+                                        referralLink,
+                                        'Referral link',
+                                      ),
+                                      icon: const Icon(
+                                        Icons.copy_rounded,
+                                        color: AppColors.textPrimary,
+                                        size: 20,
+                                      ),
+                                      tooltip: 'Copy Link',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              PrimaryButton(
+                                label: 'Share Link',
+                                icon: Icons.share_rounded,
+                                onPressed: () => _openShareSheet(
+                                  context,
+                                  referralLink,
+                                  referralCode,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        // Referral Summary card
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: AppColors.border),
+                            boxShadow: [
+                              BoxShadow(
+                                color:
+                                    AppColors.primary.withValues(alpha: 0.04),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Referral Summary',
+                                style: AppTextStyles.titleMedium,
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _SummaryStatBox(
+                                      label: 'Total Referrals',
+                                      value: '$totalReferrals',
+                                      valueColor: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: _SummaryStatBox(
+                                      label: 'Successful\nAdmissions',
+                                      value: '$successfulAdmissions',
+                                      valueColor: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: _SummaryStatBox(
+                                      label: 'Points Earned',
+                                      value: '$referralPointsEarned',
+                                      valueColor: AppColors.success,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (useLive && repo.referrals.isNotEmpty) ...[
+                          const SizedBox(height: 16),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Referral History',
+                                  style: AppTextStyles.titleMedium,
+                                ),
+                                const SizedBox(height: 10),
+                                ...repo.referrals.map(
+                                  (ref) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                ref.referredStudentName
+                                                        .isNotEmpty
+                                                    ? ref.referredStudentName
+                                                    : 'Referred Student',
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                  color: AppColors.textPrimary,
+                                                ),
+                                              ),
+                                              Text(
+                                                '${ref.status} • Code: ${ref.code}',
+                                                style: AppTextStyles.bodyMedium,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Text(
+                                          '+${ref.pointsAwarded} pts',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.successDark,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ],
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         ),
       ),
     );

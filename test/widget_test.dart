@@ -16,8 +16,7 @@ void main() {
       (WidgetTester tester) async {
     await tester.pumpWidget(const AcademyRewardsApp());
 
-    expect(find.text('IPST'), findsOneWidget);
-    expect(find.text('Academy'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
     expect(find.text('Be Technical Be Professional'), findsOneWidget);
 
     await tester.pump(const Duration(milliseconds: 1900));

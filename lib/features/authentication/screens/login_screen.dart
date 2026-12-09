@@ -1,7 +1,9 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/validators.dart';
+import '../../../data/repositories/student_repository.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/ipst_logo.dart';
 import '../../../shared/widgets/primary_button.dart';
@@ -33,15 +35,138 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _handleLogin() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    setState(() => _isSubmitting = true);
-    await Future.delayed(const Duration(milliseconds: 350));
-    if (!mounted) return;
-    setState(() => _isSubmitting = false);
+    final repo = StudentRepository.instance;
+    if (!repo.isFirebaseReady) {
+      _showMessage('Firebase is not initialized in this environment.');
+      return;
+    }
 
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const MainShellScreen()),
-      (route) => false,
+    setState(() => _isSubmitting = true);
+    try {
+      await repo.signIn(
+        email: _identifierController.text.trim(),
+        password: _passwordController.text,
+      );
+      if (!mounted) return;
+      if (!repo.isEmailVerified) {
+        await _showEmailVerificationDialog(repo);
+        return;
+      }
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const MainShellScreen()),
+        (route) => false,
+      );
+    } on FirebaseAuthException catch (e) {
+      _showMessage(_mapAuthError(e.code));
+    } catch (e) {
+      _showMessage('Unable to sign in: $e');
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  Future<void> _showEmailVerificationDialog(StudentRepository repo) async {
+    final email = _identifierController.text.trim();
+    final messenger = ScaffoldMessenger.of(context);
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.mark_email_unread_rounded,
+                color: AppColors.amber, size: 28),
+            SizedBox(width: 10),
+            Expanded(child: Text('Email Verification Pending')),
+          ],
+        ),
+        content: Text(
+          'Your email ($email) is not verified yet.\n\nPlease verify the link sent to your inbox, then tap "I Have Verified" to sign in.',
+          style: AppTextStyles.bodyLarge,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              Navigator.of(dialogContext).pop();
+              await repo.signOut();
+            },
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              try {
+                await repo.resendVerificationEmail();
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Verification email sent! Please check your inbox.',
+                    ),
+                  ),
+                );
+              } catch (e) {
+                messenger.showSnackBar(
+                  SnackBar(content: Text('Unable to resend email: $e')),
+                );
+              }
+            },
+            child: const Text('Resend Mail'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              try {
+                final verified = await repo.verifyAndClaimReferral();
+                if (!verified) {
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Email not verified yet. Please click the link in your inbox first.',
+                      ),
+                    ),
+                  );
+                  return;
+                }
+                if (dialogContext.mounted) {
+                  Navigator.of(dialogContext).pop();
+                }
+                if (!mounted) return;
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const MainShellScreen()),
+                  (route) => false,
+                );
+              } catch (e) {
+                messenger.showSnackBar(
+                  SnackBar(content: Text('Verification check failed: $e')),
+                );
+              }
+            },
+            child: const Text('I Have Verified'),
+          ),
+        ],
+      ),
     );
+  }
+
+  String _mapAuthError(String code) {
+    switch (code) {
+      case 'user-not-found':
+      case 'invalid-credential':
+        return 'Invalid email or password. Please check your credentials.';
+      case 'wrong-password':
+        return 'Incorrect password. Please try again.';
+      case 'user-disabled':
+        return 'Your student account is inactive. Contact IPS(T) Academy administration.';
+      case 'too-many-requests':
+        return 'Too many login attempts. Please wait a moment and try again.';
+      default:
+        return 'Login failed ($code). Please verify your email and password.';
+    }
+  }
+
+  void _showMessage(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   void _openForgotPasswordSheet() {
@@ -82,29 +207,30 @@ class _LoginScreenState extends State<LoginScreen> {
                 const Text('Reset Password', style: AppTextStyles.titleLarge),
                 const SizedBox(height: 6),
                 const Text(
-                  'Enter your registered mobile number or email to receive reset instructions.',
+                  'Enter your registered email address to receive a password reset link.',
                   style: AppTextStyles.bodyMedium,
                 ),
                 const SizedBox(height: 16),
                 AppTextField(
                   controller: resetController,
-                  hintText: 'Mobile Number / Email',
-                  prefixIcon: Icons.person_outline_rounded,
-                  validator: Validators.mobileOrEmail,
+                  hintText: 'Registered Email Address',
+                  prefixIcon: Icons.email_outlined,
+                  keyboardType: TextInputType.emailAddress,
+                  validator: Validators.email,
                 ),
                 const SizedBox(height: 18),
                 PrimaryButton(
                   label: 'Send Reset Link',
-                  onPressed: () {
+                  onPressed: () async {
                     if (!(resetKey.currentState?.validate() ?? false)) return;
+                    final email = resetController.text.trim();
                     Navigator.of(sheetContext).pop();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Password reset instructions will be sent once backend is connected.',
-                        ),
-                      ),
-                    );
+                    try {
+                      await StudentRepository.instance.sendPasswordReset(email);
+                      _showMessage('Password reset email sent to $email.');
+                    } catch (e) {
+                      _showMessage('Could not send reset email: $e');
+                    }
                   },
                 ),
               ],
@@ -123,7 +249,6 @@ class _LoginScreenState extends State<LoginScreen> {
         child: SingleChildScrollView(
           child: Column(
             children: [
-              // Top curved blue wave header
               SizedBox(
                 height: 64,
                 width: double.infinity,
@@ -152,10 +277,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 24),
                       AppTextField(
                         controller: _identifierController,
-                        hintText: 'Mobile Number / Email',
+                        hintText: 'Registered Email Address',
                         prefixIcon: Icons.person_outline_rounded,
                         keyboardType: TextInputType.emailAddress,
-                        validator: Validators.mobileOrEmail,
+                        validator: Validators.email,
                       ),
                       const SizedBox(height: 14),
                       AppTextField(
@@ -237,7 +362,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                       const SizedBox(height: 22),
-                      // Bottom referral promo banner
                       InkWell(
                         borderRadius: BorderRadius.circular(18),
                         onTap: () {

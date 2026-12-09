@@ -97,6 +97,22 @@ class FirestoreService {
       'updatedAt': FieldValue.serverTimestamp(),
     });
 
+    if (trimmedRef.isNotEmpty) {
+      batch.set(_db.collection('referrals').doc(uid), {
+        'id': uid,
+        'code': trimmedRef,
+        'referringStudentId': '',
+        'referringStudentName': 'Pending Verification',
+        'referredStudentId': uid,
+        'referredStudentName': fullName.trim(),
+        'program': program.trim().isNotEmpty ? program.trim() : '3-Year Program',
+        'pointsAwarded': 0,
+        'status': 'Pending',
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+
     await batch.commit();
   }
 

@@ -355,7 +355,12 @@ class StudentRepository extends ChangeNotifier {
     final verified = await _auth!.reloadAndCheckEmailVerified();
     firebaseUser = _auth!.currentUser;
     if (verified && (student?.pendingReferralCode?.isNotEmpty ?? false)) {
-      await _functions!.processReferralQualification();
+      try {
+        await _functions!.processReferralQualification();
+      } catch (_) {
+        // Cloud Functions may not be deployed yet on Spark plan;
+        // pending referral remains visible in Admin Panel for 1-click approval.
+      }
     }
     notifyListeners();
     return verified;

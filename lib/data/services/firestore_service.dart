@@ -250,6 +250,24 @@ class FirestoreService {
     });
   }
 
+  Stream<List<AcademyProgram>> watchPrograms() {
+    return _db
+        .collection('settings')
+        .doc('programs')
+        .snapshots()
+        .map((snap) {
+      if (!snap.exists) return AcademyProgram.defaults;
+      final raw = snap.data()?['programs'];
+      if (raw is! List || raw.isEmpty) return AcademyProgram.defaults;
+      final parsed = raw
+          .whereType<Map>()
+          .map((m) => AcademyProgram.fromMap(Map<String, dynamic>.from(m)))
+          .where((p) => p.name.isNotEmpty && p.status == 'Active')
+          .toList();
+      return parsed.isNotEmpty ? parsed : AcademyProgram.defaults;
+    });
+  }
+
   Stream<List<StudentNotification>> watchNotifications(String uid) {
     return _db
         .collection('notifications')

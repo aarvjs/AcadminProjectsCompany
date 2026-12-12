@@ -364,36 +364,46 @@ class _ReferralRegistrationScreenState
                               ),
                             ),
                           ),
-                          DropdownButtonFormField<String>(
-                            initialValue: _selectedProgram,
-                            isExpanded: true,
-                            decoration: const InputDecoration(
-                              prefixIcon: Icon(
-                                Icons.school_outlined,
-                                color: AppColors.textSecondary,
-                                size: 21,
-                              ),
-                            ),
-                            items: AppData.registrationPrograms
-                                .map(
-                                  (p) => DropdownMenuItem(
-                                    value: p,
-                                    child: Text(
-                                      p,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppColors.textPrimary,
-                                      ),
-                                    ),
+                          ListenableBuilder(
+                            listenable: StudentRepository.instance,
+                            builder: (context, _) {
+                              final options =
+                                  StudentRepository.instance.activeProgramLabels;
+                              final currentVal = options.contains(_selectedProgram)
+                                  ? _selectedProgram
+                                  : options.first;
+                              return DropdownButtonFormField<String>(
+                                initialValue: currentVal,
+                                isExpanded: true,
+                                decoration: const InputDecoration(
+                                  prefixIcon: Icon(
+                                    Icons.school_outlined,
+                                    color: AppColors.textSecondary,
+                                    size: 21,
                                   ),
-                                )
-                                .toList(),
-                            onChanged: (v) {
-                              if (v != null) {
-                                setState(() => _selectedProgram = v);
-                              }
+                                ),
+                                items: options
+                                    .map(
+                                      (p) => DropdownMenuItem(
+                                        value: p,
+                                        child: Text(
+                                          p,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 14.5,
+                                            fontWeight: FontWeight.w500,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (v) {
+                                  if (v != null) {
+                                    setState(() => _selectedProgram = v);
+                                  }
+                                },
+                              );
                             },
                           ),
                         ],

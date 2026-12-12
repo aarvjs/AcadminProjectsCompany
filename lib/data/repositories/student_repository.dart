@@ -52,6 +52,7 @@ class StudentRepository extends ChangeNotifier {
   List<RewardPrize> rewards = const [];
   List<RedemptionRecord> redemptions = const [];
   List<StudentNotification> notifications = const [];
+  List<AcademyProgram> programs = AcademyProgram.defaults;
 
   final Set<String> _autoProvisionedUids = <String>{};
   bool _isRegistering = false;
@@ -144,6 +145,7 @@ class StudentRepository extends ChangeNotifier {
     rewards = const [];
     redemptions = const [];
     notifications = const [];
+    programs = AcademyProgram.defaults;
     errorMessage = null;
   }
 
@@ -210,7 +212,49 @@ class StudentRepository extends ChangeNotifier {
         notifications = val;
         notifyListeners();
       }, onError: _handleStreamError),
+      fs.watchPrograms().listen((val) {
+        programs = val;
+        notifyListeners();
+      }, onError: (_) {}),
     ]);
+  }
+
+  List<String> get activeProgramLabels {
+    final labels = programs
+        .where((p) => p.status == 'Active')
+        .map((p) => p.displayLabel.isNotEmpty ? p.displayLabel : p.name)
+        .toList();
+    return labels.isNotEmpty
+        ? labels
+        : const [
+            '2-Year Program (4 Semester Tests)',
+            '3-Year Program (6 Semester Tests)',
+          ];
+  }
+
+  List<String> semestersForProgram(String programName) {
+    final target = programName.trim().toLowerCase();
+    for (final prog in programs) {
+      final base = prog.name.trim().toLowerCase();
+      final label = prog.displayLabel.trim().toLowerCase();
+      if (target == base ||
+          target == label ||
+          target.startsWith(base) ||
+          label.startsWith(target)) {
+        return prog.semesters;
+      }
+    }
+    if (target.startsWith('2-year')) {
+      return const ['Semester 1', 'Semester 2', 'Semester 3', 'Semester 4'];
+    }
+    return const [
+      'Semester 1',
+      'Semester 2',
+      'Semester 3',
+      'Semester 4',
+      'Semester 5',
+      'Semester 6',
+    ];
   }
 
   void _handleStreamError(Object error) {

@@ -424,6 +424,62 @@ class RedemptionRecord {
   }
 }
 
+class AcademyProgram {
+  final String id;
+  final String name;
+  final String displayLabel;
+  final List<String> semesters;
+  final String status;
+
+  const AcademyProgram({
+    required this.id,
+    required this.name,
+    required this.displayLabel,
+    required this.semesters,
+    this.status = 'Active',
+  });
+
+  static const List<AcademyProgram> defaults = [
+    AcademyProgram(
+      id: 'prog-2-year',
+      name: '2-Year Program',
+      displayLabel: '2-Year Program (4 Semester Tests)',
+      semesters: ['Semester 1', 'Semester 2', 'Semester 3', 'Semester 4'],
+    ),
+    AcademyProgram(
+      id: 'prog-3-year',
+      name: '3-Year Program',
+      displayLabel: '3-Year Program (6 Semester Tests)',
+      semesters: [
+        'Semester 1',
+        'Semester 2',
+        'Semester 3',
+        'Semester 4',
+        'Semester 5',
+        'Semester 6',
+      ],
+    ),
+  ];
+
+  factory AcademyProgram.fromMap(Map<String, dynamic> map) {
+    final name = (map['name'] ?? '').toString().trim();
+    final label = (map['displayLabel'] ?? name).toString().trim();
+    final rawSems = map['semesters'];
+    final semesters = rawSems is List
+        ? rawSems.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList()
+        : const <String>['Semester 1', 'Semester 2', 'Semester 3', 'Semester 4'];
+    return AcademyProgram(
+      id: (map['id'] ?? name).toString(),
+      name: name,
+      displayLabel: label.isNotEmpty ? label : name,
+      semesters: semesters.isNotEmpty
+          ? semesters
+          : const ['Semester 1', 'Semester 2', 'Semester 3', 'Semester 4'],
+      status: (map['status'] ?? 'Active').toString(),
+    );
+  }
+}
+
 class StudentNotification {
   final String id;
   final String title;

@@ -479,8 +479,8 @@ class HomeDashboardScreen extends StatelessWidget {
                       childAspectRatio: 0.85,
                       children: [
                         QuickActionTile(
-                          label: 'My Courses',
-                          icon: Icons.menu_book_rounded,
+                          label: 'Certificates',
+                          icon: Icons.workspace_premium_rounded,
                           iconColor: AppColors.primaryLight,
                           iconBgColor: AppColors.surfaceSoftBlue,
                           onTap: () => onSwitchTab(1),
@@ -532,7 +532,7 @@ class HomeDashboardScreen extends StatelessWidget {
                           },
                         ),
                         QuickActionTile(
-                          label: 'Redeem Points',
+                          label: 'Claim Certs',
                           icon: Icons.layers_rounded,
                           iconColor: AppColors.primaryLight,
                           iconBgColor: AppColors.surfaceSoftBlue,

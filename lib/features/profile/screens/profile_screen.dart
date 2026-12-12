@@ -106,96 +106,6 @@ class ProfileScreen extends StatelessWidget {
     }
   }
 
-  void _openPurchaseHistory(BuildContext context, StudentRepository repo) {
-    showModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Course Purchase History',
-                style: AppTextStyles.titleLarge,
-              ),
-              const SizedBox(height: 12),
-              if (repo.purchases.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Text(
-                    'No course purchases recorded yet.',
-                    style: AppTextStyles.bodyMedium,
-                  ),
-                )
-              else
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 320),
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: repo.purchases.length,
-                    separatorBuilder: (_, _) => const Divider(height: 16),
-                    itemBuilder: (_, idx) {
-                      final p = repo.purchases[idx];
-                      return Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  p.courseName.isNotEmpty
-                                      ? p.courseName
-                                      : p.courseId,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                Text(
-                                  '${p.paymentMethod} • ${p.paymentStatus} • ${p.enrollmentStatus}',
-                                  style: AppTextStyles.bodyMedium,
-                                ),
-                              ],
-                            ),
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              if (p.pointsUsed > 0)
-                                Text(
-                                  '-${p.pointsUsed} pts',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                              if (p.amountPaid > 0)
-                                Text(
-                                  'Rs ${p.amountPaid}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.successDark,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final repo = StudentRepository.instance;
@@ -380,8 +290,8 @@ class ProfileScreen extends StatelessWidget {
                         ),
                         const Divider(height: 1, indent: 52),
                         _ProfileMenuTile(
-                          icon: Icons.layers_outlined,
-                          title: 'Redeem Reward Points',
+                          icon: Icons.workspace_premium_outlined,
+                          title: 'Claim Global Certificates',
                           onTap: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(
@@ -390,14 +300,6 @@ class ProfileScreen extends StatelessWidget {
                             );
                           },
                         ),
-                        if (useLive) ...[
-                          const Divider(height: 1, indent: 52),
-                          _ProfileMenuTile(
-                            icon: Icons.receipt_long_outlined,
-                            title: 'Course Purchase History',
-                            onTap: () => _openPurchaseHistory(context, repo),
-                          ),
-                        ],
                         const Divider(height: 1, indent: 52),
                         _ProfileMenuTile(
                           icon: Icons.info_outline_rounded,

@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_data.dart';
+import '../../../core/constants/certificate_catalog.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../data/repositories/student_repository.dart';
-import '../../../shared/models/course_model.dart';
-import '../../../shared/models/reward_models.dart';
+import '../../../shared/models/certificate_model.dart';
 import '../../../shared/widgets/curved_header.dart';
-import '../../../shared/widgets/status_views.dart';
-import '../widgets/redeem_course_card.dart';
+import '../../courses/screens/course_detail_screen.dart';
+import '../widgets/certificate_reward_card.dart';
 
+/// Dedicated Global Certificates claiming screen backed by the provided
+/// official certificate image and static certificate tiers (UI-only).
 class RedeemPointsScreen extends StatefulWidget {
   const RedeemPointsScreen({super.key});
 
@@ -17,113 +19,66 @@ class RedeemPointsScreen extends StatefulWidget {
 }
 
 class _RedeemPointsScreenState extends State<RedeemPointsScreen> {
-  bool _submitting = false;
+  final Set<String> _claimedIds = <String>{};
 
-  VendorType _vendorFromTitle(String title) {
-    final lower = title.toLowerCase();
-    if (lower.contains('ccnp')) return VendorType.ccnp;
-    if (lower.contains('aws') || lower.contains('cloud')) return VendorType.aws;
-    if (lower.contains('linux') || lower.contains('comptia')) {
-      return VendorType.comptiaLinux;
-    }
-    if (lower.contains('palo')) return VendorType.paloAlto;
-    if (lower.contains('meraki')) return VendorType.meraki;
-    return VendorType.cisco;
-  }
+  void _handleClaimTap(GlobalCertificate cert, int availablePoints) {
+    if (_claimedIds.contains(cert.id)) return;
+    final remaining = cert.remainingPoints(availablePoints);
 
-  Future<void> _handleRedeemTap(
-    RedeemableCertification cert,
-    int availablePoints,
-    bool useLive,
-  ) async {
-    if (_submitting) return;
-    final hasEnough = availablePoints >= cert.requiredPoints;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        if (!hasEnough) {
-          final needed = cert.requiredPoints - availablePoints;
-          return AlertDialog(
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            title: const Text('Insufficient Points'),
-            content: Text(
-              'You currently have $availablePoints points. Earn $needed more points through referrals or academic performance to redeem ${cert.title}.',
-              style: AppTextStyles.bodyLarge,
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('OK'),
-              ),
-            ],
-          );
-        }
-
-        return AlertDialog(
+    if (remaining > 0) {
+      showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text('Redeem ${cert.title}?'),
+          title: const Text('Insufficient Points'),
           content: Text(
-            'Submit a redemption request for ${cert.title} (${cert.requiredPoints} Points)? Your academy coordinator will review and issue your reward.',
+            'You currently have $availablePoints points. Collect $remaining more points to unlock ${cert.name} (${cert.requiredPoints} Points).',
             style: AppTextStyles.bodyLarge,
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(110, 42),
-              ),
-              child: const Text('Confirm'),
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('OK'),
             ),
           ],
-        );
-      },
-    );
-
-    if (confirmed != true || !mounted) return;
-
-    if (!useLive) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Redemption request submitted for ${cert.title} (${cert.requiredPoints} Points).',
-          ),
         ),
       );
       return;
     }
 
-    setState(() => _submitting = true);
-    try {
-      await StudentRepository.instance.redeemPrize(rewardId: cert.id);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Redemption requested for ${cert.title} (${cert.requiredPoints} Points).',
-          ),
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text('Claim ${cert.name}?'),
+        content: Text(
+          'Your reward balance ($availablePoints Points) is eligible for ${cert.name} (${cert.requiredPoints} Points). Confirm to mark this certificate as claimed.',
+          style: AppTextStyles.bodyLarge,
         ),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            error.toString().replaceFirst('Exception: ', ''),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
           ),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _submitting = false);
-      }
-    }
+          ElevatedButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              setState(() => _claimedIds.add(cert.id));
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('${cert.name} marked as Claimed!'),
+                ),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              minimumSize: const Size(110, 42),
+            ),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -140,34 +95,20 @@ class _RedeemPointsScreenState extends State<RedeemPointsScreen> {
             final availablePoints = useLive
                 ? repo.wallet.availablePoints
                 : AppData.currentStudent.availablePoints;
-            final items = useLive
-                ? repo.rewards
-                    .where((r) =>
-                        r.status.toLowerCase() == 'active' &&
-                        r.availability > 0)
-                    .map(
-                      (r) => RedeemableCertification(
-                        id: r.id,
-                        title: r.name,
-                        subtitle: r.description.isNotEmpty
-                            ? r.description
-                            : '${r.availability} remaining',
-                        requiredPoints: r.requiredPoints,
-                        vendor: _vendorFromTitle(r.name),
-                      ),
-                    )
-                    .toList()
-                : AppData.redeemableCertifications;
+            final nextTarget = CertificateCatalog.nextTargetFor(
+              availablePoints,
+              claimedIds: _claimedIds,
+            );
 
             return Column(
               children: [
-                const CurvedHeader(title: 'Redeem Points'),
+                const CurvedHeader(title: 'Claim Certificates'),
                 Expanded(
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(18, 2, 18, 24),
                     children: [
                       const Text(
-                        'Use your reward points to get\nfree certification courses.',
+                        'Use your reward points to unlock\nand claim Global IT Certificates.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 16,
@@ -189,7 +130,7 @@ class _RedeemPointsScreenState extends State<RedeemPointsScreen> {
                             border: Border.all(color: const Color(0xFFD5E4FA)),
                           ),
                           child: Text(
-                            'Available Balance: $availablePoints Points',
+                            'Your Points Balance: $availablePoints Points',
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
@@ -199,25 +140,32 @@ class _RedeemPointsScreenState extends State<RedeemPointsScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      if (items.isEmpty)
-                        const EmptyStateView(
-                          icon: Icons.card_giftcard_rounded,
-                          title: 'No prizes available right now',
-                          subtitle:
-                              'Check back soon for new academy prizes and certifications.',
-                        )
-                      else
-                        ...items.map(
-                          (cert) => RedeemCourseCard(
-                            certification: cert,
-                            availablePoints: availablePoints,
-                            onRedeem: () => _handleRedeemTap(
-                              cert,
-                              availablePoints,
-                              useLive,
-                            ),
-                          ),
-                        ),
+                      ...CertificateCatalog.certificates.map((cert) {
+                        final claimed = _claimedIds.contains(cert.id);
+                        return CertificateRewardCard(
+                          certificate: cert,
+                          currentPoints: availablePoints,
+                          isClaimed: claimed,
+                          highlightPulse: nextTarget?.id == cert.id ||
+                              (!claimed && cert.isUnlocked(availablePoints)),
+                          onClaimTap: () =>
+                              _handleClaimTap(cert, availablePoints),
+                          onDetailsTap: () async {
+                            final wasClaimed =
+                                await Navigator.of(context).push<bool>(
+                              MaterialPageRoute(
+                                builder: (_) => CourseDetailScreen(
+                                  certificate: cert,
+                                  initiallyClaimed: claimed,
+                                ),
+                              ),
+                            );
+                            if (wasClaimed == true && mounted) {
+                              setState(() => _claimedIds.add(cert.id));
+                            }
+                          },
+                        );
+                      }),
                     ],
                   ),
                 ),

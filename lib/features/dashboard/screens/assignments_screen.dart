@@ -155,7 +155,7 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
                                 icon: Icons.assignment_turned_in_rounded,
                                 title: 'No active tasks right now',
                                 subtitle:
-                                    'Tasks assigned by IPS(T) Academy faculty will appear here.',
+                                    'Tasks assigned by IPST Academy faculty will appear here.',
                               ),
                             ],
                           )

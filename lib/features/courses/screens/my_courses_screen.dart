@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_data.dart';
+import '../../../core/constants/certificate_catalog.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../data/models/app_models.dart';
 import '../../../data/repositories/student_repository.dart';
-import '../../../shared/models/course_model.dart';
+import '../../../shared/models/certificate_model.dart';
 import '../../../shared/widgets/curved_header.dart';
 import '../../../shared/widgets/status_views.dart';
-import '../widgets/course_card.dart';
+import '../../rewards/widgets/certificate_reward_card.dart';
 import 'course_detail_screen.dart';
 
-enum _CourseFilter { all, inProgress, completed }
+enum _CertificateFilter { all, unlocked, locked }
 
+/// Global Certifications showcase & progress tracker replacing course-selling UI.
+/// Displays the official provided certificate visual, exam codes, required points,
+/// and remaining points toward each Global IT Certification.
 class MyCoursesScreen extends StatefulWidget {
   final VoidCallback? onBack;
 
@@ -22,7 +25,8 @@ class MyCoursesScreen extends StatefulWidget {
 
 class _MyCoursesScreenState extends State<MyCoursesScreen> {
   final TextEditingController _searchController = TextEditingController();
-  _CourseFilter _filter = _CourseFilter.all;
+  final Set<String> _claimedIds = <String>{};
+  _CertificateFilter _filter = _CertificateFilter.all;
   String _searchQuery = '';
 
   @override
@@ -31,92 +35,27 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
     super.dispose();
   }
 
-  VendorType _vendorFromTitle(String title) {
-    final lower = title.toLowerCase();
-    if (lower.contains('ccnp')) return VendorType.ccnp;
-    if (lower.contains('aws') || lower.contains('cloud')) return VendorType.aws;
-    if (lower.contains('linux') || lower.contains('comptia')) {
-      return VendorType.comptiaLinux;
-    }
-    if (lower.contains('palo')) return VendorType.paloAlto;
-    if (lower.contains('meraki')) return VendorType.meraki;
-    return VendorType.cisco;
-  }
-
-  List<_CourseEntry> _buildEntries(StudentRepository repo) {
-    final useLive = repo.isFirebaseReady && repo.isSignedIn;
-    if (!useLive) {
-      return AppData.courses
-          .map((c) => _CourseEntry(item: c))
-          .toList();
-    }
-
-    final enrolledIds = <String>{
-      ...?repo.student?.enrolledCourses,
-      ...repo.purchases.map((p) => p.courseId),
-    };
-
-    return repo.courses
-        .where((c) => c.status.toLowerCase() == 'active')
-        .map((c) {
-      final purchase = repo.purchases
-          .where((p) => p.courseId == c.id)
-          .firstOrNull;
-      final isCompleted =
-          purchase?.enrollmentStatus.toLowerCase() == 'completed';
-      final isEnrolled = enrolledIds.contains(c.id);
-      return _CourseEntry(
-        liveCourse: c,
-        item: CourseItem(
-          id: c.id,
-          title: c.title,
-          shortTitle: c.title.length > 24
-              ? '${c.title.substring(0, 21)}...'
-              : c.title,
-          duration: c.duration.isEmpty ? 'Self-Paced' : c.duration,
-          category: isEnrolled
-              ? 'Enrolled'
-              : c.price > 0
-                  ? 'Rs ${c.price}'
-                  : 'Academy Course',
-          points: c.requiredPoints > 0 ? c.requiredPoints : c.purchaseRewardPoints,
-          vendor: _vendorFromTitle(c.title),
-          status:
-              isCompleted ? CourseStatus.completed : CourseStatus.inProgress,
-          progress: isCompleted
-              ? 1.0
-              : isEnrolled
-                  ? 0.45
-                  : 0.0,
-          description: c.fullDescription.isNotEmpty
-              ? c.fullDescription
-              : c.shortDescription,
-          modules: const [],
-        ),
-      );
-    }).toList();
-  }
-
-  List<_CourseEntry> _filteredEntries(StudentRepository repo) {
-    final entries = _buildEntries(repo);
+  List<GlobalCertificate> _filteredCertificates(int currentPoints) {
     final byStatus = switch (_filter) {
-      _CourseFilter.all => entries,
-      _CourseFilter.inProgress =>
-        entries.where((e) => e.item.status == CourseStatus.inProgress),
-      _CourseFilter.completed =>
-        entries.where((e) => e.item.status == CourseStatus.completed),
+      _CertificateFilter.all => CertificateCatalog.certificates,
+      _CertificateFilter.unlocked => CertificateCatalog.certificates
+          .where((c) => c.isUnlocked(currentPoints) || _claimedIds.contains(c.id))
+          .toList(),
+      _CertificateFilter.locked => CertificateCatalog.certificates
+          .where((c) => !c.isUnlocked(currentPoints) && !_claimedIds.contains(c.id))
+          .toList(),
     };
 
     final query = _searchQuery.trim().toLowerCase();
-    if (query.isEmpty) return byStatus.toList();
+    if (query.isEmpty) return byStatus;
 
     return byStatus
         .where(
-          (e) =>
-              e.item.title.toLowerCase().contains(query) ||
-              e.item.shortTitle.toLowerCase().contains(query) ||
-              e.item.category.toLowerCase().contains(query) ||
-              e.item.duration.toLowerCase().contains(query),
+          (c) =>
+              c.name.toLowerCase().contains(query) ||
+              c.vendorName.toLowerCase().contains(query) ||
+              c.examCode.toLowerCase().contains(query) ||
+              c.category.toLowerCase().contains(query),
         )
         .toList();
   }
@@ -125,8 +64,63 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
     _searchController.clear();
     setState(() {
       _searchQuery = '';
-      _filter = _CourseFilter.all;
+      _filter = _CertificateFilter.all;
     });
+  }
+
+  void _handleClaimTap(GlobalCertificate cert, int currentPoints) {
+    if (_claimedIds.contains(cert.id)) return;
+    final remaining = cert.remainingPoints(currentPoints);
+
+    if (remaining > 0) {
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Text('Collect More Points'),
+          content: Text(
+            'You currently have $currentPoints points. Only $remaining more points are needed to unlock ${cert.name} (${cert.requiredPoints} Points).',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Got It'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text('Claim ${cert.name}?'),
+        content: Text(
+          'You have unlocked ${cert.name} (${cert.requiredPoints} Points). Confirm to mark this certificate as claimed.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              setState(() => _claimedIds.add(cert.id));
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('${cert.name} marked as Claimed!'),
+                ),
+              );
+            },
+            child: const Text('Claim Certificate'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -135,15 +129,22 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
     return ListenableBuilder(
       listenable: repo,
       builder: (context, _) {
-        final entries = _filteredEntries(repo);
+        final useLive = repo.isFirebaseReady && repo.isSignedIn;
+        final currentPoints = useLive
+            ? repo.wallet.availablePoints
+            : AppData.currentStudent.availablePoints;
+        final certs = _filteredCertificates(currentPoints);
+        final nextTarget = CertificateCatalog.nextTargetFor(
+          currentPoints,
+          claimedIds: _claimedIds,
+        );
 
         return Column(
           children: [
             CurvedHeader(
-              title: 'My Courses',
+              title: 'Global Certifications',
               onBack: widget.onBack ?? () => Navigator.of(context).maybePop(),
             ),
-            // Search Bar
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
               child: TextField(
@@ -156,7 +157,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
                   fontWeight: FontWeight.w500,
                 ),
                 decoration: InputDecoration(
-                  hintText: 'Search courses (CCNA, AWS, Linux+...)',
+                  hintText: 'Search certificates (CCNA, AWS, Linux+, Azure...)',
                   prefixIcon: const Icon(
                     Icons.search_rounded,
                     color: AppColors.primary,
@@ -204,58 +205,70 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
               child: Row(
                 children: [
                   _FilterChipButton(
-                    label: 'All Courses',
-                    selected: _filter == _CourseFilter.all,
-                    onTap: () => setState(() => _filter = _CourseFilter.all),
+                    label: 'All Certificates',
+                    selected: _filter == _CertificateFilter.all,
+                    onTap: () =>
+                        setState(() => _filter = _CertificateFilter.all),
+                  ),
+                  const SizedBox(width: 8),
+                  _FilterChipButton(
+                    label: 'Ready to Claim',
+                    selected: _filter == _CertificateFilter.unlocked,
+                    onTap: () =>
+                        setState(() => _filter = _CertificateFilter.unlocked),
                   ),
                   const SizedBox(width: 8),
                   _FilterChipButton(
                     label: 'In Progress',
-                    selected: _filter == _CourseFilter.inProgress,
+                    selected: _filter == _CertificateFilter.locked,
                     onTap: () =>
-                        setState(() => _filter = _CourseFilter.inProgress),
-                  ),
-                  const SizedBox(width: 8),
-                  _FilterChipButton(
-                    label: 'Completed',
-                    selected: _filter == _CourseFilter.completed,
-                    onTap: () =>
-                        setState(() => _filter = _CourseFilter.completed),
+                        setState(() => _filter = _CertificateFilter.locked),
                   ),
                 ],
               ),
             ),
             Expanded(
-              child: entries.isEmpty
+              child: certs.isEmpty
                   ? SingleChildScrollView(
                       padding: const EdgeInsets.only(bottom: 96),
                       child: EmptyStateView(
                         icon: Icons.search_off_rounded,
                         title: _searchQuery.isNotEmpty
-                            ? 'No courses match "$_searchQuery"'
-                            : 'No courses in this category',
+                            ? 'No certificates match "$_searchQuery"'
+                            : 'No certificates in this category',
                         subtitle:
-                            'Try another keyword or clear filters to see all available courses.',
+                            'Try another keyword or clear filters to see all Global IT Certifications.',
                         actionLabel: 'Reset Filters',
                         onAction: _resetFilters,
                       ),
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(18, 0, 18, 96),
-                      itemCount: entries.length,
+                      itemCount: certs.length,
                       itemBuilder: (context, index) {
-                        final entry = entries[index];
-                        return CourseCard(
-                          course: entry.item,
-                          onViewDetails: () {
-                            Navigator.of(context).push(
+                        final cert = certs[index];
+                        final claimed = _claimedIds.contains(cert.id);
+                        return CertificateRewardCard(
+                          certificate: cert,
+                          currentPoints: currentPoints,
+                          isClaimed: claimed,
+                          highlightPulse: nextTarget?.id == cert.id ||
+                              (!claimed && cert.isUnlocked(currentPoints)),
+                          onClaimTap: () =>
+                              _handleClaimTap(cert, currentPoints),
+                          onDetailsTap: () async {
+                            final wasClaimed =
+                                await Navigator.of(context).push<bool>(
                               MaterialPageRoute(
                                 builder: (_) => CourseDetailScreen(
-                                  course: entry.item,
-                                  liveCourse: entry.liveCourse,
+                                  certificate: cert,
+                                  initiallyClaimed: claimed,
                                 ),
                               ),
                             );
+                            if (wasClaimed == true && mounted) {
+                              setState(() => _claimedIds.add(cert.id));
+                            }
                           },
                         );
                       },
@@ -266,13 +279,6 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
       },
     );
   }
-}
-
-class _CourseEntry {
-  final CourseItem item;
-  final AcademyCourse? liveCourse;
-
-  const _CourseEntry({required this.item, this.liveCourse});
 }
 
 class _FilterChipButton extends StatelessWidget {
@@ -305,7 +311,7 @@ class _FilterChipButton extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 12.5,
               fontWeight: FontWeight.w600,
               color: selected ? Colors.white : AppColors.textPrimary,
             ),

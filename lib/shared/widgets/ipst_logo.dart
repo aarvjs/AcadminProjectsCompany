@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 
-/// Official IPS(T) Academy brand emblem cropped tightly to the [IPST / ACADEMY] mark.
+/// Official IPST Academy brand emblem cropped tightly to the [IPST / ACADEMY] mark.
 class IpstLogo extends StatelessWidget {
   final bool darkOnLight;
   final double scale;
@@ -38,7 +38,7 @@ class IpstLogo extends StatelessWidget {
           ),
           const SizedBox(width: 9),
           Text(
-            'IPS(T) Academy',
+            'IPST Academy',
             style: TextStyle(
               fontSize: 16 * scale,
               fontWeight: FontWeight.w700,

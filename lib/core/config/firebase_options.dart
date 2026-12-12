@@ -2,7 +2,7 @@ import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
 
-/// Centralized Firebase project configuration for IPS(T) Academy (`academic-aa915`).
+/// Centralized Firebase project configuration for IPST Academy (`academic-aa915`).
 class DefaultFirebaseOptions {
   DefaultFirebaseOptions._();
 

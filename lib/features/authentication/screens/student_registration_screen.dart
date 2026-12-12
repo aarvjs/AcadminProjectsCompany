@@ -163,7 +163,7 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'Fill in your details to register at IPS(T) Academy.',
+                        'Fill in your details to register at IPST Academy.',
                         style: AppTextStyles.bodyMedium,
                       ),
                       const SizedBox(height: 18),
@@ -294,7 +294,7 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                         controlAffinity: ListTileControlAffinity.leading,
                         contentPadding: EdgeInsets.zero,
                         title: const Text(
-                          'I agree to IPS(T) Academy admission & reward program guidelines.',
+                          'I agree to IPST Academy admission & reward program guidelines.',
                           style: AppTextStyles.bodyMedium,
                         ),
                       ),

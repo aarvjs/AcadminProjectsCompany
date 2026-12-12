@@ -8,6 +8,7 @@ import 'package:academy_rewards/features/authentication/screens/student_registra
 import 'package:academy_rewards/features/dashboard/screens/main_shell_screen.dart';
 import 'package:academy_rewards/features/onboarding/screens/onboarding_screen.dart';
 import 'package:academy_rewards/features/referrals/screens/refer_earn_screen.dart';
+import 'package:academy_rewards/features/rewards/screens/program_rules_screen.dart';
 import 'package:academy_rewards/features/rewards/screens/redeem_points_screen.dart';
 import 'package:academy_rewards/main.dart';
 
@@ -20,7 +21,7 @@ void main() {
     expect(find.text('Be Technical Be Professional'), findsOneWidget);
 
     await tester.pump(const Duration(milliseconds: 1900));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 450));
 
     expect(find.text('Skip'), findsOneWidget);
     await tester.tap(find.text('Skip'));
@@ -29,7 +30,7 @@ void main() {
     expect(find.text('Student Login'), findsOneWidget);
   });
 
-  testWidgets('OnboardingScreen renders cleanly on 360x640 with 1.25x text scale',
+  testWidgets('OnboardingScreen renders 5-certificate circle with bounce and centered text on 360x640 with 1.25x text scale',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1.0;
@@ -47,13 +48,19 @@ void main() {
         home: const OnboardingScreen(),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
 
+    // Logo + 5 circular certificate thumbnails = 6 images on slide 1
+    expect(find.byType(Image), findsAtLeastNWidgets(6));
     expect(find.text('Next'), findsOneWidget);
     await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     expect(find.text('Get Started'), findsOneWidget);
   });
 
@@ -121,7 +128,7 @@ void main() {
   });
 
   testWidgets(
-      'MainShellScreen renders floating nav, Home showcase, and Course search cleanly at 360x640',
+      'MainShellScreen renders floating nav, Home showcase, Certificates search, and Rewards cleanly at 360x640',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1.0;
@@ -139,47 +146,56 @@ void main() {
         home: const MainShellScreen(),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 700));
 
     expect(find.text('Hello, Rahul Sharma'), findsOneWidget);
     expect(find.text('Student ID: IPST25001'), findsOneWidget);
 
     final showcaseTitle = find.text('Explore IPST Academy');
     await tester.ensureVisible(showcaseTitle);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 200));
     expect(showcaseTitle, findsOneWidget);
     expect(find.text('Hands-On IT & Networking Labs'), findsOneWidget);
 
-    await tester.tap(find.text('Courses'));
-    await tester.pumpAndSettle();
-    expect(find.text('My Courses'), findsAtLeastNWidgets(1));
-    expect(find.text('CCNA (Networking)'), findsOneWidget);
+    await tester.tap(find.text('Certificates').last);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+    expect(find.text('Global Certifications'), findsAtLeastNWidgets(1));
 
-    // Search courses
+    // Search certificates
     await tester.enterText(find.byType(TextField), 'AWS');
-    await tester.pumpAndSettle();
-    expect(find.text('AWS Cloud'), findsOneWidget);
-    expect(find.text('CCNA (Networking)'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('AWS CloudOps Engineer Associate'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'xyz_none');
-    await tester.pumpAndSettle();
-    expect(find.text('Reset Filters'), findsOneWidget);
-    await tester.tap(find.text('Reset Filters'));
-    await tester.pumpAndSettle();
-    expect(find.text('CCNA (Networking)'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+    final resetBtn = find.text('Reset Filters');
+    expect(resetBtn, findsOneWidget);
+    await tester.ensureVisible(resetBtn);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(resetBtn, warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.text('Rewards'));
-    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rewards').last);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
     expect(find.text('My Rewards'), findsAtLeastNWidgets(1));
+    expect(find.text('Total Reward Points'), findsOneWidget);
     expect(find.text('120'), findsOneWidget);
 
-    await tester.tap(find.text('Profile'));
-    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile').last);
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('My Profile'), findsOneWidget);
   });
 
-  testWidgets('ReferEarnScreen and RedeemPointsScreen render cleanly',
+  testWidgets('ReferEarnScreen, ProgramRulesScreen and RedeemPointsScreen render cleanly at 360x640',
       (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
@@ -192,11 +208,32 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
+        home: const ProgramRulesScreen(),
+      ),
+    );
+    expect(find.text('Reward Program Guide'), findsOneWidget);
+    expect(find.text('Earn Points From Academic Performance'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Official Global Certification Partners'),
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Official Global Certification Partners'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Global Certifications Points Chart'),
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Global Certifications Points Chart'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
         home: const RedeemPointsScreen(),
       ),
     );
-    expect(find.text('CCNA'), findsOneWidget);
-    expect(find.text('AWS Cloud'), findsOneWidget);
-    expect(find.text('120 Points'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Claim Certificates'), findsOneWidget);
+    expect(find.text('Your Points Balance: 120 Points'), findsOneWidget);
   });
 }

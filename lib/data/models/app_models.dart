@@ -266,20 +266,33 @@ class AttendanceEntry {
   final String course;
   final String date;
   final String status;
+  final String semester;
+  final String program;
+  final double? percentage;
+  final int pointsAwarded;
 
   const AttendanceEntry({
     required this.id,
     required this.course,
     required this.date,
     required this.status,
+    this.semester = '',
+    this.program = '',
+    this.percentage,
+    this.pointsAwarded = 0,
   });
 
   factory AttendanceEntry.fromMap(String id, Map<String, dynamic> map) {
+    final rawPct = map['percentage'];
     return AttendanceEntry(
       id: id,
       course: (map['course'] ?? '') as String,
       date: (map['date'] ?? '') as String,
       status: (map['status'] ?? 'Present') as String,
+      semester: (map['semester'] ?? '') as String,
+      program: (map['program'] ?? '') as String,
+      percentage: rawPct is num ? rawPct.toDouble() : null,
+      pointsAwarded: (map['pointsAwarded'] as num? ?? 0).toInt(),
     );
   }
 }

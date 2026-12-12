@@ -1,18 +1,24 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_data.dart';
+import '../../../core/constants/certificate_catalog.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../data/models/app_models.dart';
 import '../../../data/repositories/student_repository.dart';
-import '../../../shared/models/course_model.dart';
+import '../../../shared/models/certificate_model.dart';
 import '../../../shared/models/reward_models.dart';
 import '../../../shared/widgets/curved_header.dart';
 import '../../../shared/widgets/status_views.dart';
-import '../../../shared/widgets/vendor_badge.dart';
+import '../../courses/screens/course_detail_screen.dart';
+import '../widgets/certificate_reward_card.dart';
 import '../widgets/points_history_tile.dart';
 import 'program_rules_screen.dart';
 import 'redeem_points_screen.dart';
 
+enum _RewardsTab { certificates, pointsHistory, claimedHistory }
+
+/// Redesigned Rewards screen showcasing Total Reward Points, motivating
+/// progress animations, and all Global IT Certifications to unlock & claim.
 class MyRewardsScreen extends StatefulWidget {
   final VoidCallback? onBack;
 
@@ -22,8 +28,26 @@ class MyRewardsScreen extends StatefulWidget {
   State<MyRewardsScreen> createState() => _MyRewardsScreenState();
 }
 
-class _MyRewardsScreenState extends State<MyRewardsScreen> {
-  bool _showPointsHistory = true;
+class _MyRewardsScreenState extends State<MyRewardsScreen>
+    with SingleTickerProviderStateMixin {
+  _RewardsTab _activeTab = _RewardsTab.certificates;
+  final Set<String> _claimedCertIds = <String>{};
+  late final AnimationController _iconPulseController;
+
+  @override
+  void initState() {
+    super.initState();
+    _iconPulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _iconPulseController.dispose();
+    super.dispose();
+  }
 
   PointsEntryType _entryType(String activity) {
     final lower = activity.toLowerCase();
@@ -33,18 +57,6 @@ class _MyRewardsScreenState extends State<MyRewardsScreen> {
       return PointsEntryType.semesterTest;
     }
     return PointsEntryType.assignment;
-  }
-
-  VendorType _vendorFromTitle(String title) {
-    final lower = title.toLowerCase();
-    if (lower.contains('ccnp')) return VendorType.ccnp;
-    if (lower.contains('aws') || lower.contains('cloud')) return VendorType.aws;
-    if (lower.contains('linux') || lower.contains('comptia')) {
-      return VendorType.comptiaLinux;
-    }
-    if (lower.contains('palo')) return VendorType.paloAlto;
-    if (lower.contains('meraki')) return VendorType.meraki;
-    return VendorType.cisco;
   }
 
   String _formatDate(DateTime? dt) {
@@ -64,20 +76,80 @@ class _MyRewardsScreenState extends State<MyRewardsScreen> {
     );
   }
 
-  RedemptionHistoryItem _mapRedemption(RedemptionRecord r) {
-    final lower = r.status.toLowerCase();
-    final status = lower == 'approved'
-        ? RedemptionStatus.approved
-        : lower == 'completed' || lower == 'fulfilled'
-            ? RedemptionStatus.completed
-            : RedemptionStatus.pending;
-    return RedemptionHistoryItem(
-      id: r.id,
-      certificationTitle: r.prizeName,
-      date: _formatDate(r.createdAt),
-      pointsUsed: r.requiredPoints,
-      status: status,
-      vendor: _vendorFromTitle(r.prizeName),
+  String _heroMotivatingCopy(
+    int availablePoints,
+    GlobalCertificate? nextTarget,
+    int unlockedCount,
+  ) {
+    if (nextTarget == null) {
+      return 'Congratulations! Every Global IT Certificate is unlocked and ready to claim.';
+    }
+    final remaining = nextTarget.remainingPoints(availablePoints);
+    if (unlockedCount > 0) {
+      return '$unlockedCount certificates ready! Only $remaining pts left for ${nextTarget.name}.';
+    }
+    if (remaining <= 50) {
+      return 'Only $remaining points left to unlock ${nextTarget.name}!';
+    }
+    return 'Keep collecting points to unlock your next certificate.';
+  }
+
+  void _handleClaimTap(GlobalCertificate cert, int availablePoints) {
+    if (_claimedCertIds.contains(cert.id)) return;
+    final remaining = cert.remainingPoints(availablePoints);
+
+    if (remaining > 0) {
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Text('Collect More Points'),
+          content: Text(
+            'You have $availablePoints points right now. Only $remaining more points are needed to unlock ${cert.name} (${cert.requiredPoints} Points).',
+            style: AppTextStyles.bodyLarge,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Keep Going'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text('Claim ${cert.name}?'),
+        content: Text(
+          'Your reward balance ($availablePoints Points) is eligible for ${cert.name} (${cert.requiredPoints} Points). Confirm to claim this Global Certificate.',
+          style: AppTextStyles.bodyLarge,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              setState(() => _claimedCertIds.add(cert.id));
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Congratulations! ${cert.name} has been marked as Claimed.',
+                  ),
+                ),
+              );
+            },
+            child: const Text('Claim Certificate'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -92,12 +164,24 @@ class _MyRewardsScreenState extends State<MyRewardsScreen> {
         final availablePoints = useLive
             ? repo.wallet.availablePoints
             : AppData.currentStudent.availablePoints;
+
         final pointsHistory = useLive
             ? repo.transactions.map(_mapTransaction).toList()
             : AppData.pointsHistory;
-        final redemptionHistory = useLive
-            ? repo.redemptions.map(_mapRedemption).toList()
-            : AppData.redemptionHistory;
+
+        final nextTarget = CertificateCatalog.nextTargetFor(
+          availablePoints,
+          claimedIds: _claimedCertIds,
+        );
+        final unlockedCount =
+            CertificateCatalog.unlockedCountFor(availablePoints);
+        final heroProgress = nextTarget == null
+            ? 1.0
+            : nextTarget.progressFor(availablePoints);
+
+        final claimedCertificates = CertificateCatalog.certificates
+            .where((c) => _claimedCertIds.contains(c.id))
+            .toList();
 
         return Column(
           children: [
@@ -121,174 +205,372 @@ class _MyRewardsScreenState extends State<MyRewardsScreen> {
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(18, 2, 18, 96),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Available Points Hero Card matching reference design
+                    // Premium Total Reward Points Hero Card
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 20,
-                      ),
+                      padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
                         gradient: AppColors.primaryGradient,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(22),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.22),
-                            blurRadius: 14,
-                            offset: const Offset(0, 6),
+                            color: AppColors.primary.withValues(alpha: 0.24),
+                            blurRadius: 18,
+                            offset: const Offset(0, 8),
                           ),
                         ],
                       ),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            width: 66,
-                            height: 66,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.12),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.emoji_events_rounded,
-                              size: 42,
-                              color: AppColors.gold,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'Available Points',
-                                  style: TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: Colors.white,
+                          Row(
+                            children: [
+                              ScaleTransition(
+                                scale: Tween<double>(begin: 0.94, end: 1.06)
+                                    .animate(
+                                  CurvedAnimation(
+                                    parent: _iconPulseController,
+                                    curve: Curves.easeInOut,
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '$availablePoints',
-                                  style: const TextStyle(
-                                    fontSize: 38,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                    height: 1.08,
-                                  ),
-                                ),
-                                if (useLive) ...[
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Earned ${repo.wallet.totalEarned} • Spent ${repo.wallet.totalSpent}${repo.wallet.pendingPoints > 0 ? ' • Pending ${repo.wallet.pendingPoints}' : ''}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
+                                child: Container(
+                                  width: 56,
+                                  height: 56,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.14),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
                                       color:
-                                          Colors.white.withValues(alpha: 0.85),
+                                          AppColors.gold.withValues(alpha: 0.55),
+                                      width: 1.5,
                                     ),
                                   ),
-                                ],
-                                const SizedBox(height: 10),
-                                InkWell(
-                                  onTap: () {
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            const RedeemPointsScreen(),
+                                  child: const Icon(
+                                    Icons.emoji_events_rounded,
+                                    size: 32,
+                                    color: AppColors.gold,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Total Reward Points',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: Colors.white70,
                                       ),
-                                    );
-                                  },
-                                  borderRadius: BorderRadius.circular(24),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 8,
                                     ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.gold,
-                                      borderRadius: BorderRadius.circular(24),
-                                    ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Flexible(
-                                          child: Text(
-                                            'Redeem Now',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
+                                    const SizedBox(height: 2),
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.baseline,
+                                        textBaseline: TextBaseline.alphabetic,
+                                        children: [
+                                          TweenAnimationBuilder<int>(
+                                            tween: IntTween(
+                                              begin: 0,
+                                              end: availablePoints,
+                                            ),
+                                            duration: const Duration(
+                                              milliseconds: 850,
+                                            ),
+                                            curve: Curves.easeOutCubic,
+                                            builder: (context, animatedPts, _) {
+                                              return Text(
+                                                '$animatedPts',
+                                                style: const TextStyle(
+                                                  fontSize: 36,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: Colors.white,
+                                                  height: 1.05,
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                          const SizedBox(width: 6),
+                                          const Text(
+                                            'Pts',
                                             style: TextStyle(
-                                              fontSize: 13.5,
+                                              fontSize: 15,
                                               fontWeight: FontWeight.w700,
-                                              color: AppColors.textPrimary,
+                                              color: AppColors.gold,
                                             ),
                                           ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (useLive) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Earned ${repo.wallet.totalEarned} • Spent ${repo.wallet.totalSpent}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.white
+                                              .withValues(alpha: 0.85),
                                         ),
-                                        SizedBox(width: 5),
-                                        Icon(
-                                          Icons.arrow_forward_rounded,
-                                          size: 16,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              InkWell(
+                                onTap: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const RedeemPointsScreen(),
+                                    ),
+                                  );
+                                },
+                                borderRadius: BorderRadius.circular(20),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.gold,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'Claim',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w800,
                                           color: AppColors.textPrimary,
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                      SizedBox(width: 4),
+                                      Icon(
+                                        Icons.arrow_forward_rounded,
+                                        size: 15,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  nextTarget != null
+                                      ? 'Next Certificate: ${nextTarget.name}'
+                                      : 'All Global Certificates Unlocked!',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                nextTarget != null
+                                    ? '$availablePoints / ${nextTarget.requiredPoints} Pts'
+                                    : '$unlockedCount / ${CertificateCatalog.certificates.length}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.gold,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 7),
+                          TweenAnimationBuilder<double>(
+                            tween: Tween<double>(begin: 0, end: heroProgress),
+                            duration: const Duration(milliseconds: 700),
+                            curve: Curves.easeOutCubic,
+                            builder: (context, val, _) => ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: LinearProgressIndicator(
+                                value: val,
+                                minHeight: 7,
+                                backgroundColor:
+                                    Colors.white.withValues(alpha: 0.22),
+                                valueColor: const AlwaysStoppedAnimation<Color>(
+                                  AppColors.gold,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            _heroMotivatingCopy(
+                              availablePoints,
+                              nextTarget,
+                              unlockedCount,
+                            ),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.white.withValues(alpha: 0.92),
                             ),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 16),
-                    // Segment Pill Switcher
+                    // Segment Switcher
                     Row(
                       children: [
                         Expanded(
                           child: _TabPill(
-                            label: 'Points History',
-                            selected: _showPointsHistory,
-                            onTap: () =>
-                                setState(() => _showPointsHistory = true),
+                            label: 'Certificates',
+                            selected: _activeTab == _RewardsTab.certificates,
+                            onTap: () => setState(
+                              () => _activeTab = _RewardsTab.certificates,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: _TabPill(
-                            label: 'Redemption History',
-                            selected: !_showPointsHistory,
-                            onTap: () =>
-                                setState(() => _showPointsHistory = false),
+                            label: 'Points History',
+                            selected: _activeTab == _RewardsTab.pointsHistory,
+                            onTap: () => setState(
+                              () => _activeTab = _RewardsTab.pointsHistory,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _TabPill(
+                            label: 'Claimed',
+                            selected: _activeTab == _RewardsTab.claimedHistory,
+                            onTap: () => setState(
+                              () => _activeTab = _RewardsTab.claimedHistory,
+                            ),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 14),
-                    if (_showPointsHistory)
-                      pointsHistory.isEmpty
-                          ? const EmptyStateView(
-                              icon: Icons.stars_rounded,
-                              title: 'No points transactions yet',
-                              subtitle:
-                                  'Earn points via referrals, attendance, tasks, and course purchases.',
-                            )
-                          : Column(
-                              children: pointsHistory
-                                  .map(
-                                      (entry) => PointsHistoryTile(item: entry))
-                                  .toList(),
-                            )
-                    else if (redemptionHistory.isEmpty)
-                      const EmptyStateView(
-                        icon: Icons.redeem_rounded,
-                        title: 'No redemptions yet',
-                        subtitle:
-                            'Redeem your earned points for global tech certifications.',
-                      )
-                    else
-                      ...redemptionHistory
-                          .map((item) => _RedemptionTile(item: item)),
+                    if (_activeTab == _RewardsTab.certificates) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Global Certificates',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.titleMedium,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.surfaceSoftBlue,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                '$unlockedCount/${CertificateCatalog.certificates.length} Unlocked',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      ...CertificateCatalog.certificates.map((cert) {
+                        final claimed = _claimedCertIds.contains(cert.id);
+                        return CertificateRewardCard(
+                          certificate: cert,
+                          currentPoints: availablePoints,
+                          isClaimed: claimed,
+                          highlightPulse: nextTarget?.id == cert.id ||
+                              (!claimed && cert.isUnlocked(availablePoints)),
+                          onClaimTap: () =>
+                              _handleClaimTap(cert, availablePoints),
+                          onDetailsTap: () async {
+                            final wasClaimed =
+                                await Navigator.of(context).push<bool>(
+                              MaterialPageRoute(
+                                builder: (_) => CourseDetailScreen(
+                                  certificate: cert,
+                                  initiallyClaimed: claimed,
+                                ),
+                              ),
+                            );
+                            if (wasClaimed == true && mounted) {
+                              setState(() => _claimedCertIds.add(cert.id));
+                            }
+                          },
+                        );
+                      }),
+                    ] else if (_activeTab == _RewardsTab.pointsHistory) ...[
+                      if (pointsHistory.isEmpty)
+                        const EmptyStateView(
+                          icon: Icons.stars_rounded,
+                          title: 'No points transactions yet',
+                          subtitle:
+                              'Collect points via referrals, attendance, tasks, and tests.',
+                        )
+                      else
+                        ...pointsHistory
+                            .map((entry) => PointsHistoryTile(item: entry)),
+                    ] else ...[
+                      if (claimedCertificates.isEmpty &&
+                          (!useLive || repo.redemptions.isEmpty))
+                        const EmptyStateView(
+                          icon: Icons.workspace_premium_outlined,
+                          title: 'No claimed certificates yet',
+                          subtitle:
+                              'Collect reward points and claim any unlocked Global IT Certificate.',
+                        )
+                      else ...[
+                        ...claimedCertificates.map(
+                          (cert) => _ClaimedCertificateTile(
+                            title: cert.name,
+                            subtitle:
+                                '${cert.vendorName} • ${cert.examCode} • Claimed',
+                            pointsUsed: cert.requiredPoints,
+                            imageAsset: cert.imageAsset,
+                          ),
+                        ),
+                        if (useLive)
+                          ...repo.redemptions.map(
+                            (r) => _ClaimedCertificateTile(
+                              title: r.prizeName,
+                              subtitle: '${_formatDate(r.createdAt)} • ${r.status}',
+                              pointsUsed: r.requiredPoints,
+                            ),
+                          ),
+                      ],
+                    ],
                   ],
                 ),
               ),
@@ -318,7 +600,7 @@ class _TabPill extends StatelessWidget {
       borderRadius: BorderRadius.circular(24),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 11),
+        padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
           color: selected ? AppColors.primary : AppColors.chipUnselected,
           borderRadius: BorderRadius.circular(24),
@@ -326,8 +608,10 @@ class _TabPill extends StatelessWidget {
         child: Text(
           label,
           textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 13.5,
+            fontSize: 12.5,
             fontWeight: FontWeight.w600,
             color: selected ? Colors.white : AppColors.textPrimary,
           ),
@@ -337,19 +621,21 @@ class _TabPill extends StatelessWidget {
   }
 }
 
-class _RedemptionTile extends StatelessWidget {
-  final RedemptionHistoryItem item;
+class _ClaimedCertificateTile extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final int pointsUsed;
+  final String imageAsset;
 
-  const _RedemptionTile({required this.item});
+  const _ClaimedCertificateTile({
+    required this.title,
+    required this.subtitle,
+    required this.pointsUsed,
+    this.imageAsset = CertificateCatalog.certificateImageAsset,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final statusLabel = switch (item.status) {
-      RedemptionStatus.approved => 'Approved',
-      RedemptionStatus.pending => 'Pending',
-      RedemptionStatus.completed => 'Completed',
-    };
-
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
@@ -360,45 +646,53 @@ class _RedemptionTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          VendorBadge(vendor: item.vendor, width: 64, height: 42),
+          Container(
+            width: 58,
+            height: 40,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Image.asset(
+              imageAsset,
+              fit: BoxFit.cover,
+            ),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  item.certificationTitle,
-                  style: AppTextStyles.titleMedium,
-                ),
+                Text(title, style: AppTextStyles.titleMedium),
                 const SizedBox(height: 2),
-                Text(
-                  '${item.date} • -$statusLabel',
-                  style: AppTextStyles.bodyMedium,
-                ),
+                Text(subtitle, style: AppTextStyles.bodyMedium),
               ],
             ),
           ),
+          const SizedBox(width: 8),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '-${item.pointsUsed} pts',
+                '$pointsUsed pts',
                 style: const TextStyle(
-                  fontSize: 15,
+                  fontSize: 14,
                   fontWeight: FontWeight.w800,
                   color: AppColors.primary,
                 ),
               ),
               const SizedBox(height: 4),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: AppColors.surfaceSoftGreen,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text(
-                  statusLabel,
-                  style: const TextStyle(
+                child: const Text(
+                  'Claimed',
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: AppColors.successDark,

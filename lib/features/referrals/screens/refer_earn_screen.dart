@@ -146,32 +146,89 @@ class ReferEarnScreen extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
                     child: Column(
                       children: [
-                        // Megaphone graphic matching reference screenshot
-                        SizedBox(
-                          height: 92,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Container(
-                                width: 80,
-                                height: 80,
-                                decoration: BoxDecoration(
-                                  color: AppColors.goldBadgeBg,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Transform.rotate(
-                                  angle: -0.22,
-                                  child: const Icon(
-                                    Icons.campaign_rounded,
-                                    size: 52,
-                                    color: AppColors.amber,
-                                  ),
-                                ),
+                        // Indian student holding phone with referral link & points
+                        Container(
+                          height: 176,
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: AppColors.border),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.primary.withValues(alpha: 0.10),
+                                blurRadius: 14,
+                                offset: const Offset(0, 6),
                               ),
                             ],
                           ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(19),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Image.asset(
+                                  'assets/images/promo_refer_earn.jpg',
+                                  fit: BoxFit.cover,
+                                  alignment: Alignment.topCenter,
+                                  errorBuilder: (_, _, _) => Container(
+                                    decoration: const BoxDecoration(
+                                      gradient: AppColors.primaryGradient,
+                                    ),
+                                    child: const Center(
+                                      child: Icon(
+                                        Icons.campaign_rounded,
+                                        size: 56,
+                                        color: AppColors.gold,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 12,
+                                  right: 12,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.gold,
+                                      borderRadius: BorderRadius.circular(14),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.16),
+                                          blurRadius: 6,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.stars_rounded,
+                                          size: 14,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          '+20 Points',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 14),
                         RichText(
                           textAlign: TextAlign.center,
                           text: const TextSpan(

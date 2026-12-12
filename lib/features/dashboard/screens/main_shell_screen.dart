@@ -90,9 +90,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
                 ),
                 Expanded(
                   child: _FloatingNavItem(
-                    label: 'Courses',
-                    icon: Icons.school_outlined,
-                    activeIcon: Icons.school_rounded,
+                    label: 'Certificates',
+                    icon: Icons.workspace_premium_outlined,
+                    activeIcon: Icons.workspace_premium_rounded,
                     selected: _currentIndex == 1,
                     onTap: () => _selectTab(1),
                   ),

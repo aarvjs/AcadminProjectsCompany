@@ -151,12 +151,16 @@ class AcademyShowcaseCarousel extends StatelessWidget {
                               const Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(
-                                    'Explore Courses',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.gold,
+                                  Flexible(
+                                    child: Text(
+                                      'Explore Certificates',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.gold,
+                                      ),
                                     ),
                                   ),
                                   SizedBox(width: 4),

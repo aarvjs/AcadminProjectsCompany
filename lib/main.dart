@@ -24,7 +24,7 @@ class AcademyRewardsApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'IPS(T) Academy',
+      title: 'IPST Academy',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       home: const SplashScreen(),

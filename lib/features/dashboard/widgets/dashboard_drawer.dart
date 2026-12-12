@@ -102,8 +102,8 @@ class DashboardDrawer extends StatelessWidget {
                         },
                       ),
                       _DrawerItem(
-                        icon: Icons.school_outlined,
-                        title: 'My Courses',
+                        icon: Icons.workspace_premium_outlined,
+                        title: 'Global Certificates',
                         onTap: () {
                           Navigator.of(context).pop();
                           onSelectTab(1);
@@ -131,7 +131,7 @@ class DashboardDrawer extends StatelessWidget {
                       ),
                       _DrawerItem(
                         icon: Icons.layers_outlined,
-                        title: 'Redeem Points',
+                        title: 'Claim Certificates',
                         onTap: () {
                           Navigator.of(context).pop();
                           Navigator.of(context).push(
@@ -204,7 +204,7 @@ class DashboardDrawer extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Text(
-                    'IPS(T) Academy • Student App',
+                    'IPST Academy • Student App',
                     style: AppTextStyles.caption,
                   ),
                 ),

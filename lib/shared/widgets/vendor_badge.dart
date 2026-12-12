@@ -139,40 +139,58 @@ class _CiscoBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const barHeights = [6.0, 11.0, 16.0, 10.0, 18.0, 10.0, 16.0, 11.0, 6.0];
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: barHeights
-              .map(
-                (h) => Container(
-                  width: 3,
-                  height: h,
-                  margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF049FD9),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              )
-              .toList(),
+        CustomPaint(
+          size: const Size(52, 20),
+          painter: _CiscoBridgePainter(color: const Color(0xFF049FD9)),
         ),
         const SizedBox(height: 4),
         Text(
           label,
           style: TextStyle(
-            fontSize: 13.5,
+            fontSize: 13,
             fontWeight: FontWeight.w900,
             color: accentColor,
-            letterSpacing: 0.6,
+            letterSpacing: 1.1,
+            height: 1.0,
           ),
         ),
       ],
     );
   }
+}
+
+/// Draws Cisco's iconic 9-bar Golden Gate bridge wave silhouette with tapered
+/// vertical strokes and crisp rounded caps.
+class _CiscoBridgePainter extends CustomPainter {
+  final Color color;
+
+  const _CiscoBridgePainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 3.1
+      ..strokeCap = StrokeCap.round;
+
+    const relativeTops = [0.62, 0.38, 0.06, 0.36, 0.52, 0.36, 0.06, 0.38, 0.62];
+    const relativeBottoms = [0.88, 0.88, 1.0, 0.88, 0.88, 0.88, 1.0, 0.88, 0.88];
+
+    final step = size.width / (relativeTops.length - 1);
+    for (int i = 0; i < relativeTops.length; i++) {
+      final x = 2 + (step - 0.5) * i;
+      final topY = size.height * relativeTops[i];
+      final bottomY = size.height * relativeBottoms[i];
+      canvas.drawLine(Offset(x, topY), Offset(x, bottomY), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CiscoBridgePainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _AwsSmilePainter extends CustomPainter {

@@ -23,6 +23,9 @@ class AttendanceScreen extends StatelessWidget {
             final attendancePct = useLive
                 ? (repo.student?.attendancePercentage ?? 0)
                 : AppData.currentStudent.attendancePercentage;
+            final programName = useLive
+                ? (repo.student?.program ?? '3-Year Program')
+                : AppData.currentStudent.program;
             final records = useLive ? repo.attendance : null;
 
             return Column(
@@ -41,11 +44,15 @@ class AttendanceScreen extends StatelessWidget {
                         child: Row(
                           children: [
                             Container(
-                              width: 64,
-                              height: 64,
+                              width: 68,
+                              height: 68,
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: 0.14),
                                 shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: AppColors.gold.withValues(alpha: 0.6),
+                                  width: 1.5,
+                                ),
                               ),
                               child: Center(
                                 child: Text(
@@ -59,23 +66,34 @@ class AttendanceScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 16),
-                            const Expanded(
+                            Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
+                                  const Text(
                                     'Overall Attendance',
                                     style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
+                                      fontSize: 16.5,
+                                      fontWeight: FontWeight.w800,
                                       color: Colors.white,
                                     ),
                                   ),
-                                  SizedBox(height: 4),
+                                  const SizedBox(height: 3),
                                   Text(
-                                    'Attendance points are credited automatically based on academy attendance rules.',
-                                    style: TextStyle(
+                                    programName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
                                       fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.gold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  const Text(
+                                    'Score 80%+ or 90%+ per semester to earn automatic attendance bonus points.',
+                                    style: TextStyle(
+                                      fontSize: 12,
                                       color: Colors.white70,
                                       height: 1.35,
                                     ),
@@ -88,7 +106,7 @@ class AttendanceScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 18),
                       const Text(
-                        'Attendance History',
+                        'Semester Attendance Summary',
                         style: AppTextStyles.titleMedium,
                       ),
                       const SizedBox(height: 10),
@@ -97,11 +115,26 @@ class AttendanceScreen extends StatelessWidget {
                           icon: Icons.calendar_month_rounded,
                           title: 'No attendance marked yet',
                           subtitle:
-                              'Your daily class attendance records will appear here.',
+                              'Your semester attendance percentages & points will appear here once updated.',
                         )
                       else if (records != null)
-                        ...records.map(
-                          (r) => Container(
+                        ...records.map((r) {
+                          final isSemesterRecord =
+                              r.percentage != null || r.semester.isNotEmpty;
+                          final title = r.semester.isNotEmpty
+                              ? r.semester
+                              : r.course;
+                          final subtitle = r.program.isNotEmpty
+                              ? '${r.program}${r.date.isNotEmpty ? ' • ${r.date}' : ''}'
+                              : r.date;
+                          final pctText = r.percentage != null
+                              ? '${r.percentage!.toStringAsFixed(r.percentage! % 1 == 0 ? 0 : 1)}%'
+                              : r.status;
+                          final qualified = isSemesterRecord
+                              ? (r.pointsAwarded > 0 || r.status == 'Qualified')
+                              : r.status == 'Present';
+
+                          return Container(
                             margin: const EdgeInsets.only(bottom: 10),
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
@@ -130,48 +163,70 @@ class AttendanceScreen extends StatelessWidget {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        r.course,
+                                        title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: AppTextStyles.titleMedium,
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        r.date,
+                                        subtitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: AppTextStyles.bodyMedium,
                                       ),
                                     ],
                                   ),
                                 ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: r.status == 'Present'
-                                        ? AppColors.surfaceSoftGreen
-                                        : const Color(0xFFFEE2E2),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    r.status,
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: r.status == 'Present'
-                                          ? AppColors.successDark
-                                          : AppColors.error,
+                                const SizedBox(width: 8),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: qualified
+                                            ? AppColors.surfaceSoftGreen
+                                            : AppColors.surfaceSoftBlue,
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      child: Text(
+                                        pctText,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: qualified
+                                              ? AppColors.successDark
+                                              : AppColors.primary,
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                                    if (r.pointsAwarded > 0) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '+${r.pointsAwarded} pts',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.goldBadgeText,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ],
                             ),
-                          ),
-                        )
+                          );
+                        })
                       else
                         const EmptyStateView(
                           icon: Icons.calendar_month_rounded,
                           title: 'Sign in to sync attendance',
-                          subtitle: 'Connect to Firebase to view live attendance.',
+                          subtitle:
+                              'Connect to Firebase to view live semester attendance.',
                         ),
                     ],
                   ),

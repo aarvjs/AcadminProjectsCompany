@@ -156,7 +156,7 @@ class _LoginScreenState extends State<LoginScreen> {
       case 'wrong-password':
         return 'Incorrect password. Please try again.';
       case 'user-disabled':
-        return 'Your student account is inactive. Contact IPS(T) Academy administration.';
+        return 'Your student account is inactive. Contact IPST Academy administration.';
       case 'too-many-requests':
         return 'Too many login attempts. Please wait a moment and try again.';
       default:
